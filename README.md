@@ -46,6 +46,8 @@ Du fotografierst einen Elternbrief, ein Plakat, eine Einladung oder einen Chat-S
 | **Zusagen** | Wer einen Termin-Link öffnet, kann „Ich komme / Vielleicht / Ich kann nicht“ zurückschicken. In der Termin-Ansicht steht dann „3 kommen, 1 vielleicht (Ben, Mia, …)“ |
 | **Listen** | Aufgaben → Einkauf, Packliste, To-dos. Mit Tasks.org oder OpenTasks auf dem Handy über DAVx⁵ mit dem Anbieter abgeglichen, also mit der Familie geteilt. Ohne: lokal in Terminus, als Nachricht verschickbar |
 | **Unterpunkte** | Eine Aufgabe kann eine Abhakliste haben, z. B. „Einkauf: Milch, Eier, Brot“. Tippen auf den Text klappt sie auf; sind alle Punkte abgehakt, ist die Aufgabe erledigt. Ein fotografierter Einkaufszettel wird eine Aufgabe mit Punkten (oder auf Wunsch einzelne Aufgaben). Bei Tasks.org/OpenTasks stehen die Punkte als Checkliste („- [ ] Milch“) in der Beschreibung, so zeigen auch Tasks.org und Nextcloud Tasks sie an |
+| **Zu erledigen auf dem Start** | Fällige und überfällige Aufgaben aus allen Listen (auch Tasks.org) stehen auf der Startseite, sortiert nach überfällig, heute, morgen. Abhaken mit Rückgängig, Tippen öffnet die Aufgabe in ihrer Liste |
+| **Updates** | Einstellungen → „Über Terminus“ zeigt die Version. „Nach neuer Version suchen“ fragt nur auf Knopfdruck bei GitHub nach und bietet die neue APK direkt an. Nach einem Update zeigt die App einmal, was neu ist |
 | **Nur „belegt“ teilen** | Beim Teilen eines Kalenders: andere sehen, wann du keine Zeit hast, aber nicht wofür |
 
 | **Gemeinsame Kasse** | Ausflug, WG, Kita-Kasse: Ausgaben eintragen, „Ben schuldet Mia 21,67 €“, Ausgleich mit wenigen Überweisungen. Mit IBAN gibt es einen **GiroCode**, den jede deutsche Banking-App scannt. Der Stand geht als Link in die Gruppe; wer ihn öffnet, trägt eigene Ausgaben ein und schickt zurück – Terminus führt alles zusammen |
@@ -200,9 +202,9 @@ Die Texterkennung läuft immer auf dem Handy. Mit KI geht danach nur der erkannt
 
 ## Android-App installieren (Test-Version)
 
-1. Auf dem Handy <https://github.com/baum97/terminus/releases/latest> öffnen und unter „Assets“ `terminus.apk` antippen. Direkter Link zur neuesten Version: <https://github.com/baum97/terminus/releases/latest/download/terminus.apk>. Jede Version auf `main` wird automatisch ein Release (Text aus `fastlane/metadata/android/de-DE/changelogs/`).
+1. Auf dem Handy <https://github.com/baum97/terminus/releases/latest> öffnen und unter „Assets“ `terminus.apk` antippen. Direkter Link zur neuesten Version: <https://github.com/baum97/terminus/releases/latest/download/terminus.apk>. Jeder Merge auf `main` wird automatisch ein eigenes Release mit APK, die Änderungen stehen im Release-Text.
 2. Die APK auf dem Handy öffnen und „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben.
-3. Neue Test-Versionen lassen sich einfach darüber installieren.
+3. Neue Versionen lassen sich einfach darüber installieren, die Daten bleiben erhalten. In der App: Einstellungen → „Nach neuer Version suchen“.
 
 ## Web-Version
 
@@ -273,8 +275,9 @@ www/                      Web-App, wird auch in die Android-App gepackt
   js/pdf.js               PDFs lesen (pdf.js, liegt in www/vendor/)
   js/umfrage.js           Terminfindung und Zusagen: Links kodieren, auszählen
   js/umfrageui.js         Abstimmen, Ergebnisse, Zusagen
-  js/listen.js            Listen: Schnelleingabe, Unterpunkte, Zettel, Text, Link
+  js/listen.js            Listen: Schnelleingabe, Unterpunkte, Fälligkeit, Zettel, Text, Link
   js/listenui.js          Listen über Tasks.org/OpenTasks oder lokal
+  js/update.js            Versionsprüfung gegen GitHub-Releases (nur auf Knopfdruck)
   js/ablauf.js            Ablauf-Wächter: Vorlauf, Kündigungsfristen
   js/ablaufui.js          Ablauf-Wächter im Aufgaben-Bereich
   js/unterwegs.js         Fahrzeit über OpenStreetMap-Dienste
@@ -311,6 +314,8 @@ proxy/server.mjs          Server: liefert die Web-App aus, reicht KI-Anfragen we
 proxy/abo.mjs             Speicher für Abo-Links (zufällige Adressen, Bearbeitungsschlüssel als Hash)
 scripts/ferien.mjs        lädt die Schulferien aller Bundesländer
 scripts/build.mjs         baut dist/ (gebündelt, verkleinert, Offline-Liste)
+scripts/version.mjs       Versionsnummer: <Basis aus package.json>.<Zahl der Commits>
+scripts/release-notes.mjs Release-Text aus den Commit-Nachrichten
 .github/workflows/        APK bauen, Web-Version veröffentlichen
 ```
 

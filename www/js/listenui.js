@@ -2,11 +2,12 @@
 // Android mit Tasks.org/OpenTasks: echte, über DAVx⁵ geteilte Listen (VTODO beim Anbieter).
 // Sonst: lokale Listen in Terminus, verschickbar als Nachricht.
 import { ask } from './ask.js';
-import { splitItems, splitTitled, listText, encodeList, decodeList, mergeItem, parseChecklist, checklistNotes, addSubs, subProgress, sameList } from './listen.js';
+import { splitItems, splitTitled, listText, encodeList, decodeList, mergeItem, parseChecklist, checklistNotes, addSubs, subProgress, sameList, dueInfo } from './listen.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const KEY = 'terminus.listen';
 const PREF = 'terminus.listen.auswahl';
+const DEVICE_FLAG = 'terminus.listen.geraet';
 let ctx;
 const st = { device: [], app: '', provider: null, current: '', items: [], hideDone: false, tabs: [], open: new Set() };
 
@@ -71,6 +72,12 @@ export async function renderListen() {
       const r = await ctx.Native.requestTasks().catch(() => ({ lists: [] }));
       st.device = r.lists || [];
       st.app = r.app || p.app;
+      // Merker für die Startseite: geteilte Listen nach fälligen Aufgaben durchsehen
+      try {
+        localStorage.setItem(DEVICE_FLAG, st.device.length ? '1' : '');
+      } catch {
+        // egal
+      }
     }
   }
   const local = loadLocal();
@@ -442,4 +449,72 @@ export function handleListCode(code) {
   ctx.show('tasks');
   ctx.toast(`Liste „${l.name}“ übernommen (${l.items.length} Einträge).`);
   return true;
+}
+
+/* ---------- Startseite: was heute fällig ist ---------- */
+
+const isoToday = () => {
+  const d = new Date();
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+const ORDER = { over: 0, today: 1, tomorrow: 2 };
+
+// Offene Aufgaben, die überfällig, heute oder morgen fällig sind, aus lokalen und geteilten Listen.
+// → [{ ref: { list, id }, text, sub, list, due: { key, label, date } }]
+export async function dueTasks(today = isoToday()) {
+  const out = [];
+  const add = (list, listName, item) => {
+    const due = !item.done && dueInfo(item.due, today);
+    if (due && due.key !== 'later') out.push({ ref: { list, id: String(item.id) }, text: item.text, sub: item.sub || [], list: listName, due });
+  };
+  for (const l of loadLocal()) for (const i of l.items || []) add(`l:${l.id}`, l.name, i);
+  let device = false;
+  try {
+    device = ctx.isNative && localStorage.getItem(DEVICE_FLAG) === '1';
+  } catch {
+    // ohne Speicher
+  }
+  if (device) {
+    const p = await ctx.Native.taskProvider().catch(() => ({}));
+    if (p.available && p.granted) {
+      const { lists = [] } = await ctx.Native.requestTasks().catch(() => ({}));
+      for (const l of lists) {
+        const { items = [] } = await ctx.Native.listTasks({ listId: l.id }).catch(() => ({}));
+        for (const i of items) add(`d:${l.id}`, l.name, { ...i, ...parseChecklist(i.notes) });
+      }
+    }
+  }
+  return out.sort((a, b) => ORDER[a.due.key] - ORDER[b.due.key] || a.due.date.localeCompare(b.due.date) || a.text.localeCompare(b.text, 'de'));
+}
+
+// Von der Startseite abhaken (oder per Rückgängig wieder öffnen)
+export async function setTaskDone(ref, done) {
+  if (isDevice(ref.list)) {
+    await ctx.Native.setTaskDone({ id: ref.id, done });
+    return;
+  }
+  const lists = loadLocal().map((l) => (`l:${l.id}` === ref.list ? { ...l, items: l.items.map((i) => (String(i.id) === ref.id ? { ...i, done } : i)) } : l));
+  saveLocal(lists);
+  if (st.current === ref.list) st.items = lists.find((l) => `l:${l.id}` === ref.list)?.items || st.items;
+}
+
+// Von der Startseite zur Aufgabe: Liste wählen, Aufgabe aufgeklappt
+export function openTask(ref) {
+  st.current = ref.list;
+  st.open.add(ref.id);
+  try {
+    localStorage.setItem(PREF, ref.list);
+  } catch {
+    // egal
+  }
+  ctx.show('tasks');
+  // Die Liste lädt (bei Tasks.org) etwas: kurz warten, bis die Aufgabe da ist
+  let tries = 0;
+  const find = () => {
+    const li = document.querySelector(`#ls-items li[data-id="${CSS.escape(ref.id)}"]`);
+    if (!li && ++tries < 20) return setTimeout(find, 100);
+    li?.scrollIntoView({ block: 'center' });
+    li?.querySelector('.ls-open')?.focus({ preventScroll: true });
+  };
+  setTimeout(find, 50);
 }

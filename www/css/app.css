@@ -885,3 +885,28 @@ html[data-view]:not([data-view="home"]):not([data-view="received"]):not([data-vi
 .sub-add { display: flex; align-items: center; gap: 6px; }
 .sub-add input { flex: 1; min-width: 0; min-height: 40px; font-size: 0.95rem; }
 .sub-split { justify-self: start; }
+
+/* Einstellungen: Über Terminus */
+.about { display: grid; gap: 8px; padding-top: 14px !important; border-top: 1px solid var(--line) !important; }
+.about-line { margin: 0; color: var(--ink-soft); font-size: var(--step--1); font-variant-numeric: tabular-nums; }
+.about .row { align-items: center; gap: 8px 14px; flex-wrap: wrap; }
+#update-status:empty { display: none; }
+#update-status { display: grid; gap: 8px; margin: 0; }
+.update-new { color: var(--ink); font-weight: 650; }
+
+/* Startseite: fällige Aufgaben (Kreis hakt ab, Text öffnet die Liste) */
+.due { display: grid; gap: 8px; }
+.due-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.due-list li { display: flex; align-items: center; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-sm); box-shadow: var(--shadow); padding-inline-end: 12px; transition: opacity 0.3s ease; }
+.due-list li.done { opacity: 0.45; }
+.due-list li.done strong { text-decoration: line-through; }
+.due-list .ck { display: grid; place-items: center; width: 48px; height: 52px; flex: none; cursor: pointer; }
+.due-list input[type="checkbox"] { appearance: none; -webkit-appearance: none; width: 24px; height: 24px; min-height: 0; margin: 0; padding: 0; border-radius: 50%; border: 2px solid color-mix(in srgb, var(--ink-soft) 60%, var(--line)); background: var(--surface); display: grid; place-items: center; cursor: pointer; transition: background-color 0.15s ease, border-color 0.15s ease; }
+.due-list input[type="checkbox"]:checked { background: var(--green); border-color: var(--green); }
+.due-list input[type="checkbox"]:checked::after { content: ""; width: 6px; height: 11px; border: solid var(--surface); border-width: 0 2.5px 2.5px 0; transform: translateY(-1px) rotate(45deg); }
+.due-open { flex: 1; min-width: 0; display: grid; gap: 1px; border: 0; background: none; color: var(--ink); font: inherit; text-align: start; padding: 9px 0; min-height: 48px; cursor: pointer; border-radius: var(--r-sm); }
+.due-open strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 650; }
+.due-open small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-soft); font-size: 0.8rem; }
+.due-open small b { font-weight: 700; color: var(--ink-soft); }
+.due-list .is-over small b { color: var(--coral); }
+.due-list .is-today small b { color: var(--pen); }

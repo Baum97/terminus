@@ -106,6 +106,14 @@
         <ul class="next-list" id="next-list"></ul>
       </section>
 
+      <section class="due" id="home-due" aria-labelledby="due-h" hidden>
+        <div class="section-head">
+          <h2 id="due-h">Zu erledigen</h2>
+          <button class="text-btn" type="button" id="due-all">Aufgaben<svg class="ic" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+        </div>
+        <ul class="due-list" id="due-list"></ul>
+      </section>
+
       <section class="saved" aria-labelledby="saved-h">
         <div class="saved-head">
           <h2 id="saved-h" data-i18n="saved.h">Gemerkte Termine</h2>
@@ -1128,6 +1136,16 @@
         </div>
       </div>
       <p class="hint">Mit KI wird das Foto zur Auswertung an den gewählten Anbieter geschickt und dort nicht für Training verwendet, sofern der Anbieter das zusichert. Ohne KI verlässt nichts dein Gerät.</p>
+      <fieldset class="me about">
+        <legend>Über Terminus</legend>
+        <p class="about-line"><span id="about-version">Version</span> · Open Source (EUPL)</p>
+        <div class="row native-only">
+          <button class="btn small" type="button" id="btn-update">Nach neuer Version suchen</button>
+          <a class="text-btn" id="about-news" href="#" target="_blank" rel="noopener">Was ist neu?</a>
+        </div>
+        <p class="hint" id="update-status" role="status" aria-live="polite"></p>
+        <p class="hint native-only">Fragt nur auf Knopfdruck bei GitHub nach, sonst nie.</p>
+      </fieldset>
       <div class="row">
         <button class="btn primary" value="save" id="btn-settings-save">Speichern</button>
       </div>

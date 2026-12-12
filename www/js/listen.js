@@ -139,3 +139,22 @@ export const sameList = (a, b) => {
   const n = (x) => String(x || '').toLowerCase().trim().replace(/s?(liste|zettel)$/, '');
   return !!n(a) && n(a) === n(b);
 };
+
+// Fälligkeit für die Startseite: ISO-Datum (lokale Listen) oder Millisekunden (Tasks.org/OpenTasks).
+// → { key: 'over' | 'today' | 'tomorrow' | 'later', label, date } oder null ohne Datum
+export function dueInfo(due, today) {
+  if (due == null || due === '') return null;
+  let date = '';
+  if (typeof due === 'number') {
+    const d = new Date(due);
+    date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  } else date = String(due).slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const t = new Date(`${today}T12:00:00`);
+  t.setDate(t.getDate() + 1);
+  const tomorrow = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+  if (date < today) return { key: 'over', label: 'überfällig', date };
+  if (date === today) return { key: 'today', label: 'heute', date };
+  if (date === tomorrow) return { key: 'tomorrow', label: 'morgen', date };
+  return { key: 'later', label: '', date };
+}

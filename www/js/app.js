@@ -23,6 +23,8 @@ import { taskSheet, splitItems, sameList } from './listen.js';
 import { buildBackup, parseBackup, backupFileName } from './backup.js';
 import { loadQR } from './qr.js';
 import { initNav, navTo, canGoBackTo, currentNav } from './nav.js';
+import { VERSION } from './version.js';
+import { checkUpdate, releasePage, isRelease } from './update.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 
@@ -90,7 +92,7 @@ const F = {
   }),
   listen: once(async () => {
     const m = await import('./listenui.js');
-    m.initListen({ Native, isNative, toast, show, openUrl: (url) => window.open(url, '_blank', 'noopener'), publicUrl: pub });
+    m.initListen({ Native, isNative, toast, show, openUrl: openExternal, publicUrl: pub });
     return m;
   }),
   ablauf: once(async () => {
@@ -164,6 +166,7 @@ function show(view, opts = {}) {
     renderHello();
     renderSetupBanner();
     renderNext();
+    renderDue().catch(() => {});
   }
   if (view === 'tasks') {
     F.listen().then((m) => m.renderListen()).catch(fail);
@@ -220,6 +223,62 @@ async function renderNext() {
   }));
 }
 
+// Startseite: Aufgaben, die überfällig, heute oder morgen fällig sind (lokale und geteilte Listen).
+// Das Listen-Modul lädt nur, wenn es solche Aufgaben geben kann.
+function mayHaveDue() {
+  const lists = readJSON('terminus.listen', {}).lists || [];
+  if (lists.some((l) => (l.items || []).some((i) => i.due && !i.done))) return true;
+  try {
+    return isNative && localStorage.getItem('terminus.listen.geraet') === '1';
+  } catch {
+    return false;
+  }
+}
+
+const DUE_MAX = 5;
+
+async function renderDue() {
+  const box = $('#home-due');
+  if (!mayHaveDue()) {
+    box.hidden = true;
+    return;
+  }
+  const m = await F.listen();
+  const items = await m.dueTasks().catch(() => []);
+  box.hidden = !items.length;
+  $('#due-all').firstChild.textContent = items.length > DUE_MAX ? `Alle ${items.length}` : 'Aufgaben';
+  $('#due-list').replaceChildren(...items.slice(0, DUE_MAX).map((it) => {
+    const li = document.createElement('li');
+    li.className = `is-${it.due.key}`;
+    li.innerHTML = '<label class="ck"><input type="checkbox"></label><button class="due-open" type="button"><strong></strong><small></small></button>';
+    const box = $('input', li);
+    box.setAttribute('aria-label', `${it.text} erledigt`);
+    box.addEventListener('change', async () => {
+      try {
+        await m.setTaskDone(it.ref, true);
+      } catch (e) {
+        box.checked = false;
+        return toast(e.message || 'Das Häkchen konnte nicht gespeichert werden.');
+      }
+      li.classList.add('done');
+      toast(`„${it.text}“ erledigt.`, { undo: async () => {
+        await m.setTaskDone(it.ref, false).catch(() => {});
+        renderDue();
+      } });
+      setTimeout(renderDue, 700);
+    });
+    $('strong', li).textContent = it.text;
+    const prog = it.sub.length ? ` · ${it.sub.filter((x) => x.done).length}/${it.sub.length}` : '';
+    const when = it.due.key === 'over' ? `überfällig seit ${fmtDate(it.due.date, false).replace(/^\w+, /, '')}` : it.due.label;
+    $('small', li).innerHTML = '<b></b><span></span>';
+    $('small b', li).textContent = when;
+    $('small span', li).textContent = ` · ${it.list}${prog}`;
+    $('.due-open', li).setAttribute('aria-label', `${it.text}, ${when}, Liste ${it.list}${prog ? `, ${prog.slice(3)} Punkte erledigt` : ''}: öffnen`);
+    $('.due-open', li).addEventListener('click', () => m.openTask(it.ref));
+    return li;
+  }));
+}
+
 async function renderSetupBanner() {
   const b = $('#home-setup');
   if (!isNative || !store.getSetup().goal) return;
@@ -240,21 +299,74 @@ function startManual(date) {
 
 let toastTimer;
 // Kurze Rückmeldung unten. Mit undo: Knopf „Rückgängig“ (statt vorher „Wirklich löschen?“ zu fragen)
-function toast(msg, { undo } = {}) {
+// Kurzer Hinweis unten; mit undo ein „Rückgängig“-Knopf, mit action ein eigener ({ label, run })
+function toast(msg, { undo, action } = {}) {
   const t = $('#toast');
   t.replaceChildren(Object.assign(document.createElement('span'), { textContent: msg }));
-  if (undo) {
-    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'toast-undo', textContent: 'Rückgängig' });
+  const act = undo ? { label: 'Rückgängig', run: undo } : action;
+  if (act) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', className: 'toast-undo', textContent: act.label });
     b.addEventListener('click', () => {
       clearTimeout(toastTimer);
       t.hidden = true;
-      undo();
+      act.run();
     });
     t.append(b);
   }
   t.hidden = false;
   clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => (t.hidden = true), undo ? 6000 : 3200);
+  toastTimer = setTimeout(() => (t.hidden = true), act ? 6000 : 3200);
+}
+
+const openExternal = (url) => window.open(url, '_blank', 'noopener');
+
+// Version in den Einstellungen; „Nach neuer Version suchen“ fragt nur auf Knopfdruck bei GitHub
+function renderAbout() {
+  $('#about-version').textContent = VERSION.code ? `Version ${VERSION.name}` : 'Entwicklungsstand (ohne Versionsnummer)';
+  const news = $('#about-news');
+  news.hidden = !isRelease(VERSION.name);
+  news.href = isRelease(VERSION.name) ? releasePage(VERSION.name) : '#';
+  $('#update-status').replaceChildren();
+}
+
+async function searchUpdate() {
+  const status = $('#update-status');
+  const btn = $('#btn-update');
+  btn.disabled = true;
+  status.textContent = 'Suche …';
+  try {
+    const u = await checkUpdate({ signal: AbortSignal.timeout?.(15000) });
+    if (!u.newer) {
+      status.textContent = VERSION.code ? `Du hast die neueste Version (${VERSION.name}).` : 'Du hast die neueste Version.';
+      return;
+    }
+    const a = Object.assign(document.createElement('a'), { className: 'btn primary small', href: u.apk || u.page, target: '_blank', rel: 'noopener', textContent: 'Herunterladen und installieren' });
+    const page = Object.assign(document.createElement('a'), { className: 'text-btn', href: u.page, target: '_blank', rel: 'noopener', textContent: 'Was ist neu?' });
+    status.replaceChildren(
+      Object.assign(document.createElement('span'), { className: 'update-new', textContent: `Version ${u.name} ist da. Nach dem Herunterladen die Datei öffnen; deine Daten bleiben erhalten.` }),
+      Object.assign(document.createElement('span'), { className: 'row', }),
+    );
+    status.lastChild.append(a, page);
+  } catch (e) {
+    status.textContent = e.name === 'TimeoutError' || e.name === 'TypeError' || e.name === 'AbortError' ? 'Keine Verbindung zu GitHub. Später noch einmal versuchen.' : e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+// Nach einem Update einmal Bescheid geben, mit Link zu den Neuerungen
+function noteUpdated() {
+  if (!VERSION.code) return;
+  let before = null;
+  try {
+    before = JSON.parse(localStorage.getItem('terminus.version') || 'null');
+    localStorage.setItem('terminus.version', JSON.stringify(VERSION));
+  } catch {
+    return;
+  }
+  if (before?.code && VERSION.code > before.code) {
+    toast(`Terminus ist jetzt auf Version ${VERSION.name}.`, isRelease(VERSION.name) ? { action: { label: 'Was ist neu?', run: () => openExternal(releasePage(VERSION.name)) } } : {});
+  }
 }
 
 function usesLLM() {
@@ -1422,6 +1534,7 @@ function syncProviderFields(fromSaved = false) {
 }
 
 async function openSettings() {
+  renderAbout();
   await state.boot;
   const current = state.settings.provider || 'local';
   const radio = $(`#providers input[value="${current}"]`) || $('#providers input[value="local"]');
@@ -1909,6 +2022,8 @@ function bind() {
   $('#dlg-invite').addEventListener('close', () => invite.card && fillCard(invite.card, invite.ev));
 
   $('#btn-settings').addEventListener('click', openSettings);
+  $('#btn-update').addEventListener('click', searchUpdate);
+  $('#due-all').addEventListener('click', () => show('tasks'));
   $('#settings-form').addEventListener('submit', (e) => {
     if (e.submitter?.value === 'save' && !saveSettings()) e.preventDefault();
   });
@@ -2025,6 +2140,7 @@ async function init() {
   });
   await applyLangReady;
   await route();
+  noteUpdated();
   republishStale().catch(() => {});
   if (!isNative && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});

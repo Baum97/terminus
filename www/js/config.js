@@ -7,4 +7,6 @@ export const CONFIG = {
   // Leer: Im Browser wird derselbe Server genutzt, in der App gibt es dann nur die Erkennung ohne KI
   // oder einen eigenen Schlüssel.
   serverUrl: '',
+  // Quelltext und Releases (Nach neuer Version suchen, Was ist neu)
+  repo: 'Baum97/terminus',
 };
