@@ -7,8 +7,10 @@ android {
         applicationId "io.github.baum97.terminus"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 4
-        versionName "0.4.1"
+        // Vom Build vorgegeben (scripts/version.mjs): <Basis>.<Zahl der Commits>, jeder Merge eine neue Version
+        def envCode = System.getenv('TERMINUS_VERSION_CODE')
+        versionCode envCode ? envCode.toInteger() : 1
+        versionName System.getenv('TERMINUS_VERSION_NAME') ?: "0.5-lokal"
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

@@ -54,15 +54,19 @@ Nach etwa einer Minute läuft Terminus unter `https://baum97.github.io/terminus/
 
 > **Unabhängig von US-Diensten?** GitHub gehört Microsoft. Gleichwertige Alternative aus Deutschland: **Codeberg** (gemeinnütziger Verein, Berlin). Repo dort spiegeln und **Codeberg Pages** nutzen; dann in `www/js/config.js` `publicUrl` auf die neue Adresse ändern. Kann man jederzeit später machen. Alte Links funktionieren dann aber nicht mehr, also am besten vor dem großen Start entscheiden.
 
-## Schritt 4: Version festlegen und veröffentlichen
+## Schritt 4: Veröffentlichen
 
-1. In `android/app/build.gradle` `versionCode` um 1 erhöhen und `versionName` setzen (z. B. `1.0.0`). In `package.json` dieselbe `version`.
-2. Kurz in `fastlane/metadata/android/de-DE/changelogs/<versionCode>.txt` schreiben, was neu ist.
-3. Committen und auf `main` pushen.
+Es gibt nichts mehr von Hand hochzuzählen: **Jeder Merge auf `main` ist eine neue Version.**
 
-GitHub baut jetzt die APK (mit eigenem Schlüssel aus Schritt 2 **signiert**, sonst mit dem Test-Schlüssel) und legt unter **Releases** die Version `v1.0.0` an, mit dem Text aus Schritt 2. Wird dieselbe Version noch einmal gepusht, ersetzt der Build die APK im Release. Den Link kann man direkt weitergeben, er zeigt immer auf die neueste Version (Installation aus „unbekannten Quellen“ erlauben):
+- Die Versionsnummer lautet `<Basis>.<Zahl der Commits>`, z. B. `0.5.34`. Die Basis (`0.5`) steht in `package.json` unter `version`; für einen großen Sprung (etwa `1.0`) nur dort die ersten zwei Zahlen ändern. Der `versionCode` für Android ist die Zahl der Commits, steigt also mit jedem Merge (Ausrechnen: `scripts/version.mjs`).
+- Der Release-Text entsteht aus den Commit-Nachrichten seit dem letzten Release (`scripts/release-notes.mjs`): Betreff als Überschrift, „- “-Zeilen als Stichpunkte. Commits mit `Build:`, `CI:`, `Tests:`, `Doku:` landen unter „Technisches“.
+- Builds auf anderen Zweigen heißen `…-vorschau` und werden kein Release, lokale Builds heißen `…-lokal`.
+
+Auf `main` pushen (oder einen Pull Request mergen) genügt. GitHub baut die APK (mit eigenem Schlüssel aus Schritt 2 **signiert**, sonst mit dem Test-Schlüssel) und legt unter **Releases** die Version `v0.5.34` an. Wird derselbe Stand noch einmal gebaut, ersetzt der Build die APK im Release. Den Link kann man direkt weitergeben, er zeigt immer auf die neueste Version (Installation aus „unbekannten Quellen“ erlauben):
 
 <https://github.com/baum97/terminus/releases/latest/download/terminus.apk>
+
+Für F-Droid und Play Store gilt `fastlane/metadata/android/de-DE/changelogs/default.txt`; wer für eine Store-Version einen eigenen Text will, legt `changelogs/<versionCode>.txt` an.
 
 Ein Tag `v…` oder ein über die GitHub-Oberfläche angelegtes Release bekommt die APK ebenfalls automatisch angehängt.
 

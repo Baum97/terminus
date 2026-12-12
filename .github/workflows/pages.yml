@@ -23,10 +23,14 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # Versionsnummer aus der Zahl der Commits (wie die App)
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - run: npm ci
+      - name: Version bestimmen
+        run: node scripts/version.mjs --github-env >> "$GITHUB_ENV"
       - name: Schulferien laden (OpenHolidays)
         run: node scripts/ferien.mjs || echo "::warning::Ferien-Daten nicht geladen"
       - name: Bauen (gebündelt und verkleinert)

@@ -1,0 +1,1 @@
+Neue Funktionen und Verbesserungen. Alle Änderungen stehen auf github.com/baum97/terminus/releases

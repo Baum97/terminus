@@ -5,8 +5,10 @@ import { build } from 'esbuild';
 import { cp, rm, readFile, writeFile, readdir, stat } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { join, relative } from 'node:path';
+import { appVersion } from './version.mjs';
 
 const SRC = 'www', OUT = 'dist';
+const VERSION = appVersion();
 await rm(OUT, { recursive: true, force: true });
 await cp(SRC, OUT, { recursive: true, filter: (p) => !/^www[/\\]js([/\\]|$)/.test(p) && !p.endsWith('.css') });
 
@@ -24,6 +26,8 @@ const js = await build({
   external: ['../vendor/*'],
   legalComments: 'none',
   metafile: true,
+  // Versionsnummer in der App (Einstellungen, Update-Prüfung)
+  define: { __TERMINUS_VERSION__: JSON.stringify(VERSION) },
 });
 // Schriften bleiben eigene Dateien unter fonts/ (werden mitkopiert)
 await build({ entryPoints: [`${SRC}/css/app.css`], outdir: `${OUT}/css`, minify: true, bundle: true, target: ['chrome80'], external: ['../fonts/*'] });
@@ -53,4 +57,4 @@ sw = sw.replace(/const VERSION = '[^']*';/, `const VERSION = '${version}';`)
 await writeFile(`${OUT}/sw.js`, sw);
 
 const sizes = Object.entries(js.metafile.outputs).map(([f, o]) => `${relative(OUT, f)} ${(o.bytes / 1024).toFixed(1)} KB`);
-console.log(`dist/ gebaut (${version})\n  ${sizes.join('\n  ')}`);
+console.log(`dist/ gebaut: Terminus ${VERSION.name} (${version})\n  ${sizes.join('\n  ')}`);
