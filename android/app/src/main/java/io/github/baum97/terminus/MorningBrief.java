@@ -29,7 +29,7 @@ import java.util.regex.Pattern;
 
 /**
  * Morgen-Überblick: einmal am Tag eine Benachrichtigung mit den Terminen von heute, offenen
- * Mitbringsachen und Fristen von heute und morgen. Wird nach einem Neustart neu geplant.
+ * Mitbringsachen, Fristen von heute und morgen und fälligen Aufgaben. Wird nach einem Neustart neu geplant.
  */
 public class MorningBrief extends BroadcastReceiver {
 
@@ -101,7 +101,7 @@ public class MorningBrief extends BroadcastReceiver {
 
     static List<String> compose(Context context) {
         List<String> lines = new ArrayList<>();
-        if (ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return lines;
+        boolean calendar = ContextCompat.checkSelfPermission(context, Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED;
         Calendar today = Calendar.getInstance();
         today.set(Calendar.HOUR_OF_DAY, 0);
         today.set(Calendar.MINUTE, 0);
@@ -120,7 +120,8 @@ public class MorningBrief extends BroadcastReceiver {
         String todayKey = new SimpleDateFormat("yyyyMMdd", Locale.GERMANY).format(today.getTime());
         List<String> bring = new ArrayList<>();
         List<String> fristen = new ArrayList<>();
-        try (Cursor c = context.getContentResolver().query(ub.build(), projection, Instances.VISIBLE + "=1", null, Instances.BEGIN + " ASC")) {
+        // Ohne Kalenderzugriff gibt es nur die Aufgaben
+        if (calendar) try (Cursor c = context.getContentResolver().query(ub.build(), projection, Instances.VISIBLE + "=1", null, Instances.BEGIN + " ASC")) {
             while (c != null && c.moveToNext()) {
                 String title = c.getString(0) == null ? "Termin" : c.getString(0);
                 long begin = c.getLong(1);
@@ -142,6 +143,50 @@ public class MorningBrief extends BroadcastReceiver {
         } catch (Exception ignored) {}
         if (!bring.isEmpty()) lines.add("Mitbringen: " + String.join(", ", bring));
         for (String fr : fristen) lines.add("Frist: " + fr);
+        String tasks = dueTasks(context, todayKey);
+        if (tasks != null) lines.add(tasks);
         return lines;
+    }
+
+    /** „Zu erledigen: Formular (überfällig), Einkauf“: lokale Listen (Kopie aus der App) und Tasks.org/OpenTasks. */
+    static String dueTasks(Context context, String todayKey) {
+        List<String> over = new ArrayList<>();
+        List<String> today = new ArrayList<>();
+        String iso = todayKey.substring(0, 4) + "-" + todayKey.substring(4, 6) + "-" + todayKey.substring(6, 8);
+        try {
+            org.json.JSONArray a = new org.json.JSONArray(context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getString("due_tasks", "[]"));
+            for (int i = 0; i < a.length(); i++) {
+                org.json.JSONObject o = a.optJSONObject(i);
+                if (o == null) continue;
+                String due = o.optString("due", "");
+                String text = o.optString("text", "").trim();
+                if (text.isEmpty() || due.length() != 10) continue;
+                int cmp = due.compareTo(iso);
+                if (cmp < 0) over.add(text);
+                else if (cmp == 0) today.add(text);
+            }
+        } catch (Exception ignored) {}
+        String[] p = Tasks.find(context);
+        if (p != null && ContextCompat.checkSelfPermission(context, p[0].startsWith("org.tasks") ? "org.tasks.permission.READ_TASKS" : "org.dmfs.permission.READ_TASKS") == PackageManager.PERMISSION_GRANTED) {
+            try {
+                // Ganztägige Aufgaben liegen auf Mitternacht UTC: bis zum Beginn von morgen (UTC) zählen
+                SimpleDateFormat utc = new SimpleDateFormat("yyyy-MM-dd", Locale.GERMANY);
+                utc.setTimeZone(java.util.TimeZone.getTimeZone("UTC"));
+                long until = utc.parse(iso).getTime() + 86_400_000L;
+                for (String[] t : Tasks.dueUntil(context, p[0], until)) {
+                    String day = utc.format(new Date(Long.parseLong(t[1])));
+                    if (t[0] == null || t[0].trim().isEmpty()) continue;
+                    if (day.compareTo(iso) < 0) over.add(t[0].trim());
+                    else today.add(t[0].trim());
+                }
+            } catch (Exception ignored) {}
+        }
+        List<String> all = new ArrayList<>();
+        for (String t : over) all.add(t + " (überfällig)");
+        all.addAll(today);
+        if (all.isEmpty()) return null;
+        int max = 6;
+        String head = String.join(", ", all.subList(0, Math.min(max, all.size())));
+        return "Zu erledigen: " + head + (all.size() > max ? " und " + (all.size() - max) + " weitere" : "");
     }
 }

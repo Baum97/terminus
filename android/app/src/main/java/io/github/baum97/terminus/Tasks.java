@@ -56,8 +56,19 @@ final class Tasks {
     }
 
     static JSArray items(Context ctx, String authority, long listId) {
+        try {
+            return items(ctx, authority, listId, true);
+        } catch (RuntimeException e) {
+            // Ältere Anbieter kennen die Spalte für Wiederholungen nicht
+            return items(ctx, authority, listId, false);
+        }
+    }
+
+    private static JSArray items(Context ctx, String authority, long listId, boolean withRule) {
         JSArray out = new JSArray();
-        String[] projection = { "_id", "title", "status", "due", "description" };
+        String[] projection = withRule
+            ? new String[] { "_id", "title", "status", "due", "description", "rrule" }
+            : new String[] { "_id", "title", "status", "due", "description" };
         String where = "list_id=? AND _deleted=0 AND status!=3";
         try (Cursor c = ctx.getContentResolver().query(tasks(authority), projection, where, new String[] { String.valueOf(listId) }, "status ASC, _id ASC")) {
             while (c != null && c.moveToNext()) {
@@ -67,8 +78,20 @@ final class Tasks {
                 t.put("done", c.getInt(2) == STATUS_COMPLETED);
                 if (!c.isNull(3)) t.put("due", c.getLong(3));
                 t.put("notes", c.getString(4));
+                if (withRule && !c.isNull(5)) t.put("rrule", c.getString(5));
                 out.put(t);
             }
+        }
+        return out;
+    }
+
+    // Offene Aufgaben aller Listen, die bis zu diesem Zeitpunkt fällig sind (für den Morgen-Überblick)
+    static java.util.List<String[]> dueUntil(Context ctx, String authority, long until) {
+        java.util.List<String[]> out = new java.util.ArrayList<>();
+        String[] projection = { "title", "due" };
+        String where = "_deleted=0 AND status!=2 AND status!=3 AND due IS NOT NULL AND due<?";
+        try (Cursor c = ctx.getContentResolver().query(tasks(authority), projection, where, new String[] { String.valueOf(until) }, "due ASC")) {
+            while (c != null && c.moveToNext()) out.add(new String[] { c.getString(0), String.valueOf(c.getLong(1)) });
         }
         return out;
     }
@@ -95,6 +118,28 @@ final class Tasks {
         v.put("percent_complete", done ? 100 : 0);
         if (done) v.put("completed", System.currentTimeMillis());
         else v.putNull("completed");
+        ctx.getContentResolver().update(ContentUris.withAppendedId(tasks(authority), id), v, null, null);
+    }
+
+    // Fälligkeit als ganzer Tag (Mitternacht UTC), null entfernt sie
+    static void setDue(Context ctx, String authority, long id, Long due) {
+        ContentValues v = new ContentValues();
+        if (due == null) {
+            v.putNull("due");
+            v.putNull("rrule");
+        } else {
+            v.put("due", due);
+            v.put("is_allday", 1);
+            v.put("tz", "UTC");
+        }
+        ctx.getContentResolver().update(ContentUris.withAppendedId(tasks(authority), id), v, null, null);
+    }
+
+    // Wiederholung als RRULE ("FREQ=WEEKLY"); leer entfernt sie
+    static void setRepeat(Context ctx, String authority, long id, String rrule) {
+        ContentValues v = new ContentValues();
+        if (rrule == null || rrule.isEmpty()) v.putNull("rrule");
+        else v.put("rrule", rrule);
         ctx.getContentResolver().update(ContentUris.withAppendedId(tasks(authority), id), v, null, null);
     }
 

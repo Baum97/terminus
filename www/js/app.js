@@ -254,15 +254,17 @@ async function renderDue() {
     const box = $('input', li);
     box.setAttribute('aria-label', `${it.text} erledigt`);
     box.addEventListener('change', async () => {
+      let r;
       try {
-        await m.setTaskDone(it.ref, true);
+        // Wiederkehrende Aufgaben bleiben offen und rücken auf den nächsten Termin
+        r = await m.completeDue(it);
       } catch (e) {
         box.checked = false;
         return toast(e.message || 'Das Häkchen konnte nicht gespeichert werden.');
       }
       li.classList.add('done');
-      toast(`„${it.text}“ erledigt.`, { undo: async () => {
-        await m.setTaskDone(it.ref, false).catch(() => {});
+      toast(r.msg, { undo: async () => {
+        await r.undo().catch(() => {});
         renderDue();
       } });
       setTimeout(renderDue, 700);
@@ -273,7 +275,8 @@ async function renderDue() {
     $('small', li).innerHTML = '<b></b><span></span>';
     $('small b', li).textContent = when;
     $('small span', li).textContent = ` · ${it.list}${prog}`;
-    $('.due-open', li).setAttribute('aria-label', `${it.text}, ${when}, Liste ${it.list}${prog ? `, ${prog.slice(3)} Punkte erledigt` : ''}: öffnen`);
+    if (it.repeat) $('small', li).insertAdjacentHTML('beforeend', '<svg class="ic rep" aria-hidden="true"><use href="#i-rotate"/></svg>');
+    $('.due-open', li).setAttribute('aria-label', `${it.text}, ${when}, Liste ${it.list}${prog ? `, ${prog.slice(3)} Punkte erledigt` : ''}${it.repeat ? ', wiederkehrend' : ''}: öffnen`);
     $('.due-open', li).addEventListener('click', () => m.openTask(it.ref));
     return li;
   }));

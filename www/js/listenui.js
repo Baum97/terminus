@@ -2,7 +2,8 @@
 // Android mit Tasks.org/OpenTasks: echte, über DAVx⁵ geteilte Listen (VTODO beim Anbieter).
 // Sonst: lokale Listen in Terminus, verschickbar als Nachricht.
 import { ask } from './ask.js';
-import { splitItems, splitTitled, listText, encodeList, decodeList, mergeItem, parseChecklist, checklistNotes, addSubs, subProgress, sameList, dueInfo } from './listen.js';
+import { splitItems, splitTitled, listText, encodeList, decodeList, mergeItem, parseChecklist, checklistNotes, addSubs, subProgress, sameList, dueInfo,
+  dueISO, dueMillis, dueLabel, parseTaskLine, nextDue, plusDays, REPEATS, toRRule, fromRRule } from './listen.js';
 
 const $ = (sel, root = document) => root.querySelector(sel);
 const KEY = 'terminus.listen';
@@ -25,12 +26,30 @@ const saveLocal = (lists) => {
   } catch {
     ctx.toast('Speicher voll: Die Liste konnte nicht gespeichert werden.');
   }
+  pushDue(lists);
+};
+
+// Der Morgen-Überblick (Android) läuft ohne die App: er bekommt die offenen Aufgaben mit Datum als Kopie
+function pushDue(lists) {
+  if (!ctx?.isNative) return;
+  const items = [];
+  for (const l of lists) for (const i of l.items || []) if (!i.done && dueISO(i.due)) items.push({ text: i.text, due: dueISO(i.due) });
+  ctx.Native.setDueTasks({ items: items.slice(0, 200) }).catch(() => {});
+}
+// Leere Felder nicht mitspeichern
+const tidy = (i) => {
+  const o = { ...i };
+  if (!o.due) delete o.due;
+  if (!o.repeat) delete o.repeat;
+  if (o.sub && !o.sub.length) delete o.sub;
+  return o;
 };
 export const getLocalLists = loadLocal;
 export const setLocalLists = saveLocal;
 
 export function initListen(c) {
   ctx = c;
+  pushDue(loadLocal());
   try {
     st.current = localStorage.getItem(PREF) || '';
   } catch {
@@ -61,8 +80,8 @@ export function initListen(c) {
 }
 
 const isDevice = (id) => id.startsWith('d:');
-// Fälligkeit: ISO-Datum (lokale Listen) oder Millisekunden (Tasks.org/OpenTasks)
-const fmtShort = (d) => (typeof d === 'number' ? new Date(d) : new Date(`${d}T12:00:00`)).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+// Aufgabe aus Tasks.org/OpenTasks: Unterpunkte aus der Beschreibung, einfache Wiederholungen aus der RRULE
+const deviceItem = (i) => ({ ...i, ...parseChecklist(i.notes), repeat: fromRRule(i.rrule) });
 
 export async function renderListen() {
   if (ctx.isNative) {
@@ -135,7 +154,7 @@ async function connect() {
   }
 }
 
-async function select(id) {
+async function select(id, focus) {
   st.current = id;
   try {
     localStorage.setItem(PREF, id);
@@ -145,7 +164,7 @@ async function select(id) {
   if (isDevice(id)) {
     try {
       // Unterpunkte stehen bei Tasks.org/OpenTasks als Checkliste in der Beschreibung
-      st.items = ((await ctx.Native.listTasks({ listId: id.slice(2) })).items || []).map((i) => ({ ...i, ...parseChecklist(i.notes) }));
+      st.items = ((await ctx.Native.listTasks({ listId: id.slice(2) })).items || []).map(deviceItem);
     } catch (e) {
       st.items = [];
       ctx.toast(e.message || 'Die Liste konnte nicht gelesen werden.');
@@ -155,10 +174,12 @@ async function select(id) {
     // Häkchen aus dem Widget übernehmen
     if (ctx.isNative) {
       const { changes = {}, listId } = await ctx.Native.takeListWidgetChanges().catch(() => ({}));
-      if (listId === id && Object.keys(changes).length) storeLocal(st.items.map((i) => (i.id in changes ? { ...i, done: !!changes[i.id] } : i)));
+      if (listId === id && Object.keys(changes).length) {
+        storeLocal(st.items.map((i) => (!(i.id in changes) ? i : changes[i.id] && i.repeat ? tidy({ ...i, ...rolled(i, i.sub || []) }) : { ...i, done: !!changes[i.id] })));
+      }
     }
   }
-  renderItems();
+  renderItems(focus);
 }
 
 // Startbildschirm-Widget mit der gerade gewählten Liste
@@ -189,7 +210,7 @@ function renderItems(focus) {
   const shown = st.items.filter((i) => !st.hideDone || !i.done).sort((a, b) => Number(a.done) - Number(b.done));
   ul.replaceChildren(...shown.map(itemRow));
   const open = st.items.filter((i) => !i.done).length;
-  $('#ls-count').textContent = st.items.length ? `${open} offen${st.items.length - open ? `, ${st.items.length - open} erledigt` : ''}` : 'Noch leer. Mehrere mit Komma: „Milch, Eier, Brot“. Mit Unterpunkten: „Einkauf: Milch, Eier“.';
+  $('#ls-count').textContent = st.items.length ? `${open} offen${st.items.length - open ? `, ${st.items.length - open} erledigt` : ''}` : 'Noch leer. Mehrere mit Komma: „Milch, Eier, Brot“. Mit Unterpunkten: „Einkauf: Milch, Eier“. Mit Datum: „Müll rausbringen jeden Montag“.';
   $('#ls-clear').hidden = isDevice(st.current) || !st.items.some((i) => i.done || i.sub?.some((x) => x.done));
   pushWidget();
   // Fokus bleibt beim selben Bedienelement, auch wenn die Liste neu gezeichnet wird
@@ -211,10 +232,17 @@ function itemRow(item) {
   $('.ls-text', li).textContent = item.text;
   const meta = $('.ls-meta', li);
   if (sub.length) meta.append(Object.assign(document.createElement('span'), { className: 'prog', textContent: subProgress(sub) }));
-  if (item.due) meta.append(Object.assign(document.createElement('small'), { className: 'due', textContent: `bis ${fmtShort(item.due)}` }));
+  const due = !item.done && dueLabel(item.due, isoToday());
+  if (due) meta.append(Object.assign(document.createElement('small'), { className: `due is-${due.key}`, textContent: due.text }));
+  const repeatText = item.repeat ? REPEATS[item.repeat] : item.rrule ? `wiederholt (${st.app || 'Aufgaben-App'})` : '';
+  if (repeatText) {
+    const r = Object.assign(document.createElement('span'), { className: 'rep', innerHTML: icon('rotate') });
+    r.title = repeatText;
+    meta.append(r);
+  }
   const btn = $('.ls-open', li);
   btn.setAttribute('aria-expanded', String(open));
-  btn.setAttribute('aria-label', `${item.text}${sub.length ? `, ${subProgress(sub)} Unterpunkte erledigt` : ''}: Details`);
+  btn.setAttribute('aria-label', [item.text, sub.length && `${subProgress(sub)} Unterpunkte erledigt`, due && due.text, repeatText].filter(Boolean).join(', ') + ': Details');
   btn.addEventListener('click', () => {
     if (open) st.open.delete(id);
     else st.open.add(id);
@@ -231,6 +259,10 @@ function subPanel(item) {
   box.className = 'ls-sub';
   box.innerHTML = `<ul class="ls-subs"></ul>
     <form class="ls-subadd"><input autocomplete="off" enterkeyhint="done"><button class="icon-btn small" type="submit" aria-label="Unterpunkt dazu">${icon('plus')}</button></form>
+    <div class="ls-when">
+      <div class="ls-due" role="group"><span class="ls-when-l">Fällig</span><button class="seg-btn" type="button" data-d="0">Heute</button><button class="seg-btn" type="button" data-d="1">Morgen</button><span class="ls-pick"><button class="seg-btn ls-date" type="button">${icon('calendar')}<span>Datum</span></button><input type="date" tabindex="-1" aria-hidden="true"></span><button class="icon-btn small ls-nodue" type="button">${icon('x')}</button></div>
+      <label class="ls-rep"><span class="ls-when-l">Wiederholen</span><select><option value="">nie</option>${Object.entries(REPEATS).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select></label>
+    </div>
     <div class="ls-subfoot"><button class="text-btn danger" type="button">${icon('trash')}Löschen</button></div>`;
   $('.ls-subs', box).replaceChildren(...sub.map((s, n) => {
     const row = document.createElement('li');
@@ -253,8 +285,112 @@ function subPanel(item) {
     const parts = splitItems(input.value);
     if (parts.length) saveSub(item, addSubs(sub, parts), { id, sel: '.ls-subadd input' });
   });
+  whenControls(item, box);
   $('.ls-subfoot button', box).addEventListener('click', () => remove(item));
   return box;
+}
+
+// Fällig (Heute, Morgen, Datum, keins) und Wiederholen im aufgeklappten Eintrag
+function whenControls(item, box) {
+  const id = String(item.id);
+  const due = dueISO(item.due);
+  const today = isoToday();
+  const group = $('.ls-due', box);
+  group.setAttribute('aria-label', `Fällig: ${item.text}`);
+  for (const b of group.querySelectorAll('[data-d]')) {
+    const iso = plusDays(today, +b.dataset.d);
+    b.setAttribute('aria-pressed', String(due === iso));
+    b.addEventListener('click', () => setWhen(item, { due: iso }, { id, sel: `.ls-due [data-d="${b.dataset.d}"]` }));
+  }
+  // Datum: Knopf öffnet die Datumsauswahl des Handys (das Feld selbst bleibt unsichtbar, es ist zu breit)
+  const date = $('input[type="date"]', group);
+  const pick = $('.ls-date', group);
+  const other = due && due !== today && due !== plusDays(today, 1);
+  date.value = due;
+  if (other) $('span', pick).textContent = new Date(`${due}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' });
+  pick.setAttribute('aria-pressed', String(!!other));
+  pick.setAttribute('aria-label', other ? `Fällig ${$('span', pick).textContent}, anderes Datum wählen` : 'Anderes Datum wählen');
+  pick.addEventListener('click', () => {
+    try {
+      date.showPicker();
+    } catch {
+      date.focus();
+      date.click();
+    }
+  });
+  date.addEventListener('change', () => date.value && setWhen(item, { due: date.value }, { id, sel: '.ls-date' }));
+  const none = $('.ls-nodue', group);
+  none.hidden = !due;
+  none.setAttribute('aria-label', 'Kein Datum');
+  none.addEventListener('click', () => setWhen(item, { due: '', repeat: '' }, { id, sel: '.ls-date' }));
+  const sel = $('.ls-rep select', box);
+  // Eine Regel, die Terminus nicht selbst kann (z. B. „Mo und Mi“), bleibt in der Aufgaben-App
+  if (item.rrule && !item.repeat) sel.prepend(Object.assign(document.createElement('option'), { value: 'x', textContent: `wie in ${st.app || 'der Aufgaben-App'}` }));
+  sel.value = item.repeat || (item.rrule ? 'x' : '');
+  sel.addEventListener('change', () => sel.value !== 'x' && setWhen(item, { repeat: sel.value, ...(sel.value && !due ? { due: today } : {}) }, { id, sel: '.ls-rep select' }));
+}
+
+async function setWhen(item, patch, focus) {
+  // „x“: eine Regel aus der Aufgaben-App, die Terminus nicht anzeigen kann; sie bleibt, bis jemand etwas anderes wählt
+  const cur = item.repeat || (item.rrule ? 'x' : '');
+  const next = { due: dueISO(item.due), repeat: cur, ...patch };
+  if (!next.due) next.repeat = '';
+  const change = {};
+  if (next.due !== dueISO(item.due)) change.due = next.due;
+  if (next.repeat !== cur) change.repeat = next.repeat;
+  if (!Object.keys(change).length) return;
+  try {
+    await patchTask(st.current, item, change);
+  } catch (e) {
+    ctx.toast(e.message || 'Das Datum konnte nicht gespeichert werden.');
+  }
+  await refresh(focus);
+}
+
+// Liste neu lesen (Tasks.org) oder neu zeichnen (lokal)
+async function refresh(focus) {
+  if (isDevice(st.current)) return select(st.current, focus);
+  renderItems(focus);
+}
+
+// Eine Aufgabe in einer beliebigen Liste ändern, lokal oder in Tasks.org/OpenTasks.
+// patch: { done, due (ISO oder ''), repeat, sub } – nur, was drinsteht, wird geschrieben.
+async function patchTask(list, item, patch) {
+  if (isDevice(list)) {
+    if ('due' in patch) await ctx.Native.setTaskDue({ id: String(item.id), due: patch.due ? dueMillis(patch.due) : null });
+    if ('repeat' in patch) await ctx.Native.setTaskRepeat({ id: String(item.id), rrule: toRRule(patch.repeat) });
+    if ('sub' in patch) await ctx.Native.setTaskNotes({ id: String(item.id), notes: checklistNotes(patch.sub, item.rest) });
+    if ('done' in patch) await ctx.Native.setTaskDone({ id: String(item.id), done: patch.done });
+    return;
+  }
+  const lists = loadLocal().map((l) => (`l:${l.id}` === list ? { ...l, items: l.items.map((i) => (String(i.id) === String(item.id) ? tidy({ ...i, ...patch }) : i)) } : l));
+  saveLocal(lists);
+  if (st.current === list) st.items = lists.find((l) => `l:${l.id}` === list)?.items || st.items;
+}
+
+// Wiederkehrend erledigt: nächster Termin, Unterpunkte wieder offen
+const rolled = (item, sub) => ({ done: false, due: nextDue(item.due, item.repeat, isoToday()), ...(sub.length ? { sub: sub.map((x) => ({ ...x, done: false })) } : {}) });
+const stop = (t) => (t.endsWith('.') ? t : `${t}.`);
+const dayText = (iso) => {
+  const l = dueLabel(iso, isoToday());
+  return l.key === 'today' || l.key === 'tomorrow' ? l.text : new Date(`${iso}T12:00:00`).toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'numeric' });
+};
+
+// Abhaken (Liste, Startseite, alle Unterpunkte erledigt). Wiederkehrende Aufgaben bleiben offen und
+// rücken auf den nächsten Termin. → { msg, undo }
+export async function completeTask(list, item, sub = item.sub || []) {
+  const subChanged = sub !== (item.sub || []);
+  if (item.repeat) {
+    const patch = rolled(item, sub);
+    delete patch.done;
+    await patchTask(list, item, patch);
+    return {
+      msg: `„${item.text}“ erledigt. Wieder dran: ${stop(dayText(patch.due))}`,
+      undo: () => patchTask(list, item, { due: dueISO(item.due), ...(sub.length ? { sub: item.sub || [] } : {}) }),
+    };
+  }
+  await patchTask(list, item, { ...(subChanged ? { sub } : {}), done: true });
+  return { msg: `„${item.text}“ erledigt.`, undo: () => patchTask(list, item, { ...(subChanged ? { sub: item.sub || [] } : {}), done: false }) };
 }
 
 // Unterpunkte speichern. Sind alle abgehakt, ist die Aufgabe erledigt; ein offener Punkt öffnet sie wieder.
@@ -263,6 +399,12 @@ async function saveSub(item, sub, focus) {
   const left = sub.filter((s) => !s.done).length;
   const done = sub.length && !left ? true : left > before ? false : !!item.done;
   const finished = done && !item.done;
+  if (finished && item.repeat) {
+    const r = await completeTask(st.current, item, sub).catch((e) => ctx.toast(e.message || 'Konnte nicht gespeichert werden.'));
+    await refresh(focus);
+    if (r) ctx.toast(r.msg, { undo: async () => (await r.undo(), refresh()) });
+    return;
+  }
   if (isDevice(st.current)) {
     try {
       await ctx.Native.setTaskNotes({ id: item.id, notes: checklistNotes(sub, item.rest) });
@@ -277,42 +419,71 @@ async function saveSub(item, sub, focus) {
 }
 
 async function addItems(text) {
-  // „Einkauf: Milch, Eier“ → ein Eintrag mit Unterpunkten (gibt es ihn schon, kommen sie dazu)
-  const titled = splitTitled(text);
-  const parts = titled ? [titled.title] : splitItems(text);
+  // „Einkauf: Milch, Eier“ → ein Eintrag mit Unterpunkten (gibt es ihn schon, kommen sie dazu).
+  // Datum und Wiederholung: „Formular abgeben bis Freitag“, „Müll rausbringen jeden Montag“
+  const today = isoToday();
+  let titled = splitTitled(text);
+  let parts;
+  if (titled) {
+    const p = parseTaskLine(text, today);
+    titled = splitTitled(p.text) || titled;
+    parts = [{ text: titled.title, due: p.due, repeat: p.repeat }];
+  } else parts = splitItems(text).map((t) => parseTaskLine(t, today));
   if (!parts.length) return;
   $('#ls-input').value = '';
   if (isDevice(st.current)) {
-    for (const t of parts) {
-      const hit = st.items.find((i) => i.text.toLowerCase() === t.toLowerCase());
+    for (const p of parts) {
+      const hit = st.items.find((i) => i.text.toLowerCase() === p.text.toLowerCase());
       try {
         if (hit) {
           if (titled) await ctx.Native.setTaskNotes({ id: hit.id, notes: checklistNotes(addSubs(hit.sub, titled.items), hit.rest) });
           if (hit.done) await ctx.Native.setTaskDone({ id: hit.id, done: false });
+          if (p.due) await patchTask(st.current, hit, { due: p.due, ...(p.repeat ? { repeat: p.repeat } : {}) });
           if (titled) st.open.add(String(hit.id));
         } else {
-          const r = await ctx.Native.addTask({ listId: st.current.slice(2), text: t, ...(titled ? { notes: checklistNotes(addSubs([], titled.items)) } : {}) });
+          const r = await ctx.Native.addTask({ listId: st.current.slice(2), text: p.text, ...(p.due ? { due: dueMillis(p.due) } : {}), ...(titled ? { notes: checklistNotes(addSubs([], titled.items)) } : {}) });
+          if (p.repeat && r?.id) await ctx.Native.setTaskRepeat({ id: String(r.id), rrule: toRRule(p.repeat) });
           if (titled && r?.id) st.open.add(String(r.id));
         }
       } catch (e) {
         ctx.toast(e.message);
       }
     }
-    return select(st.current);
+    await select(st.current);
+  } else {
+    let items = st.items;
+    for (const p of parts) {
+      items = mergeItem(items, p.text).items;
+      const key = p.text.toLowerCase();
+      items = items.map((i) => (i.text.toLowerCase() !== key ? i : tidy({
+        ...i,
+        ...(titled ? { sub: addSubs(i.sub, titled.items), done: false } : {}),
+        ...(p.due ? { due: p.due, repeat: p.repeat || i.repeat || '' } : {}),
+      })));
+      if (titled) {
+        const hit = items.find((i) => i.text.toLowerCase() === key);
+        if (hit) st.open.add(String(hit.id));
+      }
+    }
+    storeLocal(items);
+    renderItems();
   }
-  let items = st.items;
-  for (const t of parts) items = mergeItem(items, t).items;
-  if (titled) {
-    const key = titled.title.toLowerCase();
-    items = items.map((i) => (i.text.toLowerCase() === key ? { ...i, sub: addSubs(i.sub, titled.items), done: false } : i));
-    const hit = items.find((i) => i.text.toLowerCase() === key);
-    if (hit) st.open.add(String(hit.id));
-  }
-  storeLocal(items);
-  renderItems();
+  // Rückmeldung, wenn aus der Eingabe ein Datum wurde (der Text ist dann kürzer als getippt)
+  const dated = parts.filter((p) => p.due);
+  if (dated.length === 1) {
+    const p = dated[0];
+    ctx.toast(`„${p.text}“: ${stop(p.repeat ? `${REPEATS[p.repeat]}, ab ${dayText(p.due)}` : `fällig ${dayText(p.due)}`)}`);
+  } else if (dated.length > 1) ctx.toast(`${dated.length} Einträge mit Datum angelegt.`);
 }
 
 async function toggle(item, done) {
+  if (done && item.repeat) {
+    const r = await completeTask(st.current, item).catch((e) => ctx.toast(e.message || 'Konnte nicht gespeichert werden.'));
+    await refresh();
+    $(`#ls-items li[data-id="${CSS.escape(String(item.id))}"] .ck input`)?.focus();
+    if (r) ctx.toast(r.msg, { undo: async () => (await r.undo(), refresh()) });
+    return;
+  }
   if (isDevice(st.current)) {
     await ctx.Native.setTaskDone({ id: item.id, done }).catch((e) => ctx.toast(e.message));
     await select(st.current);
@@ -329,7 +500,8 @@ async function remove(item) {
     const listId = st.current.slice(2);
     await ctx.Native.deleteTask({ id: item.id }).catch((e) => ctx.toast(e.message));
     ctx.toast(`„${item.text}“ entfernt.`, { undo: async () => {
-      await ctx.Native.addTask({ listId, text: item.text, ...(item.notes ? { notes: item.notes } : {}) }).catch(() => {});
+      const r = await ctx.Native.addTask({ listId, text: item.text, ...(item.notes ? { notes: item.notes } : {}), ...(item.due != null ? { due: item.due } : {}) }).catch(() => null);
+      if (r?.id && item.rrule) await ctx.Native.setTaskRepeat({ id: String(r.id), rrule: item.rrule }).catch(() => {});
       select(st.current);
     } });
     return select(st.current);
@@ -465,7 +637,7 @@ export async function dueTasks(today = isoToday()) {
   const out = [];
   const add = (list, listName, item) => {
     const due = !item.done && dueInfo(item.due, today);
-    if (due && due.key !== 'later') out.push({ ref: { list, id: String(item.id) }, text: item.text, sub: item.sub || [], list: listName, due });
+    if (due && due.key !== 'later') out.push({ ref: { list, id: String(item.id) }, item, text: item.text, sub: item.sub || [], repeat: item.repeat || '', list: listName, due });
   };
   for (const l of loadLocal()) for (const i of l.items || []) add(`l:${l.id}`, l.name, i);
   let device = false;
@@ -480,23 +652,15 @@ export async function dueTasks(today = isoToday()) {
       const { lists = [] } = await ctx.Native.requestTasks().catch(() => ({}));
       for (const l of lists) {
         const { items = [] } = await ctx.Native.listTasks({ listId: l.id }).catch(() => ({}));
-        for (const i of items) add(`d:${l.id}`, l.name, { ...i, ...parseChecklist(i.notes) });
+        for (const i of items) add(`d:${l.id}`, l.name, deviceItem(i));
       }
     }
   }
   return out.sort((a, b) => ORDER[a.due.key] - ORDER[b.due.key] || a.due.date.localeCompare(b.due.date) || a.text.localeCompare(b.text, 'de'));
 }
 
-// Von der Startseite abhaken (oder per Rückgängig wieder öffnen)
-export async function setTaskDone(ref, done) {
-  if (isDevice(ref.list)) {
-    await ctx.Native.setTaskDone({ id: ref.id, done });
-    return;
-  }
-  const lists = loadLocal().map((l) => (`l:${l.id}` === ref.list ? { ...l, items: l.items.map((i) => (String(i.id) === ref.id ? { ...i, done } : i)) } : l));
-  saveLocal(lists);
-  if (st.current === ref.list) st.items = lists.find((l) => `l:${l.id}` === ref.list)?.items || st.items;
-}
+// Von der Startseite abhaken: ein Eintrag aus dueTasks() → { msg, undo }
+export const completeDue = (entry) => completeTask(entry.ref.list, entry.item);
 
 // Von der Startseite zur Aufgabe: Liste wählen, Aufgabe aufgeklappt
 export function openTask(ref) {

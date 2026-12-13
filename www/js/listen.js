@@ -143,13 +143,8 @@ export const sameList = (a, b) => {
 // Fälligkeit für die Startseite: ISO-Datum (lokale Listen) oder Millisekunden (Tasks.org/OpenTasks).
 // → { key: 'over' | 'today' | 'tomorrow' | 'later', label, date } oder null ohne Datum
 export function dueInfo(due, today) {
-  if (due == null || due === '') return null;
-  let date = '';
-  if (typeof due === 'number') {
-    const d = new Date(due);
-    date = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  } else date = String(due).slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  const date = dueISO(due);
+  if (!date) return null;
   const t = new Date(`${today}T12:00:00`);
   t.setDate(t.getDate() + 1);
   const tomorrow = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
@@ -157,4 +152,160 @@ export function dueInfo(due, today) {
   if (date === today) return { key: 'today', label: 'heute', date };
   if (date === tomorrow) return { key: 'tomorrow', label: 'morgen', date };
   return { key: 'later', label: '', date };
+}
+
+/* ---------- Fälligkeit und Wiederholung ---------- */
+
+const isoOf = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayAt = (iso) => new Date(`${iso}T12:00:00`);
+export const plusDays = (iso, n) => {
+  const d = dayAt(iso);
+  d.setDate(d.getDate() + n);
+  return isoOf(d);
+};
+
+// Fälligkeit als ISO-Datum: lokale Listen speichern es so, Tasks.org/OpenTasks liefern Millisekunden
+export function dueISO(due) {
+  if (due == null || due === '') return '';
+  if (typeof due === 'number') return Number.isFinite(due) ? isoOf(new Date(due)) : '';
+  const s = String(due).slice(0, 10);
+  return /^\d{4}-\d{2}-\d{2}$/.test(s) ? s : '';
+}
+// Für Tasks.org/OpenTasks: ganztägig, Mitternacht UTC (so legt Terminus auch neue Aufgaben an)
+export const dueMillis = (iso) => (iso ? Date.parse(`${iso}T00:00:00Z`) : null);
+
+export const REPEATS = { d: 'täglich', w: 'wöchentlich', '2w': 'alle 2 Wochen', m: 'monatlich', y: 'jährlich' };
+const RRULE = { d: 'FREQ=DAILY', w: 'FREQ=WEEKLY', '2w': 'FREQ=WEEKLY;INTERVAL=2', m: 'FREQ=MONTHLY', y: 'FREQ=YEARLY' };
+export const toRRule = (repeat) => RRULE[repeat] || '';
+
+// Nur einfache Regeln übernimmt Terminus selbst; alles andere bleibt Sache der Aufgaben-App
+export function fromRRule(rule) {
+  const p = Object.fromEntries(String(rule || '').replace(/^RRULE:/i, '').split(';').map((x) => x.split('=').map((s) => s.trim().toUpperCase())));
+  if (!p.FREQ || p.COUNT || p.UNTIL || p.BYDAY?.includes(',') || p.BYSETPOS) return '';
+  const n = +(p.INTERVAL || 1);
+  if (p.FREQ === 'DAILY' && n === 1) return 'd';
+  if (p.FREQ === 'WEEKLY' && n === 1) return 'w';
+  if (p.FREQ === 'WEEKLY' && n === 2) return '2w';
+  if (p.FREQ === 'MONTHLY' && n === 1) return 'm';
+  if (p.FREQ === 'YEARLY' && n === 1) return 'y';
+  return '';
+}
+
+function addMonths(iso, n) {
+  const [y, m, d] = iso.split('-').map(Number);
+  const first = new Date(y, m - 1 + n, 1, 12);
+  const last = new Date(first.getFullYear(), first.getMonth() + 1, 0).getDate();
+  first.setDate(Math.min(d, last));
+  return isoOf(first);
+}
+
+// Nächster Termin nach dem Erledigen: ab der alten Fälligkeit weiterzählen, bis er nach heute liegt
+// (wer zwei Wochen nicht dran war, bekommt den nächsten kommenden, nicht den verpassten).
+// Monatlich vom 31. landet in kürzeren Monaten am Monatsende.
+export function nextDue(due, repeat, today) {
+  const start = dueISO(due) || today;
+  if (!REPEATS[repeat]) return start;
+  for (let k = 1; k < 5000; k++) {
+    const d = repeat === 'd' ? plusDays(start, k) : repeat === 'w' ? plusDays(start, 7 * k) : repeat === '2w' ? plusDays(start, 14 * k)
+      : addMonths(start, repeat === 'm' ? k : 12 * k);
+    if (d > today) return d;
+  }
+  return plusDays(today, 1);
+}
+
+const WDAY = { sonntag: 0, montag: 1, dienstag: 2, mittwoch: 3, donnerstag: 4, freitag: 5, samstag: 6 };
+const WD_RE = 'montag|dienstag|mittwoch|donnerstag|freitag|samstag|sonntag';
+const NUMS = { einem: 1, einer: 1, zwei: 2, drei: 3, vier: 4, fünf: 5, sechs: 6, sieben: 7 };
+const B = '(?<![\\p{L}\\d-])';
+const E = '(?![\\p{L}\\d-])';
+const RE_REPEAT = [
+  [new RegExp(`${B}(?:jeden\\s+tag|täglich)${E}`, 'iu'), 'd'],
+  [new RegExp(`${B}(?:alle\\s+(?:2|zwei)\\s+wochen|zweiwöchentlich|(?:14|vierzehn)-?tägig)${E}`, 'iu'), '2w'],
+  [new RegExp(`${B}(?:jede\\s+woche|wöchentlich)${E}`, 'iu'), 'w'],
+  [new RegExp(`${B}(?:jeden\\s+monat|monatlich)${E}`, 'iu'), 'm'],
+  [new RegExp(`${B}(?:jedes\\s+jahr|jährlich)${E}`, 'iu'), 'y'],
+];
+// „jeden Montag“, „montags“: wöchentlich, fällig am nächsten Montag (heute, wenn heute Montag ist)
+const RE_WEEKDAY_REPEAT = new RegExp(`${B}(?:jeden\\s+(${WD_RE})|(${WD_RE})s)${E}`, 'iu');
+const RE_REL_DAY = new RegExp(`${B}(heute|übermorgen|morgen|in\\s+(\\d{1,3}|einem|einer|zwei|drei|vier|fünf|sechs|sieben)\\s+(tag|tagen|woche|wochen))${E}`, 'iu');
+const RE_WEEKDAY = new RegExp(`${B}(?:(nächsten|kommenden|am)\\s+)?(${WD_RE})${E}`, 'iu');
+const RE_DATE = /(?<![\d.])(\d{1,2})\.(\d{1,2})\.(\d{4}|\d{2})?(?![\d])/;
+
+function weekdayFrom(today, wd, skipToday) {
+  let diff = (wd - dayAt(today).getDay() + 7) % 7;
+  if (diff === 0 && skipToday) diff = 7;
+  return plusDays(today, diff);
+}
+
+// Eine Zeile aus der Listen-Eingabe: „Formular abgeben bis Freitag“, „Müll rausbringen jeden Montag“,
+// „Blumen gießen täglich“, „Steuer bis 31.5.“ → { text, due (ISO), repeat }
+export function parseTaskLine(line, today) {
+  let s = ` ${String(line || '').replace(/\s+/g, ' ').trim()} `;
+  let due = '';
+  let repeat = '';
+  const cut = (m) => {
+    s = `${s.slice(0, m.index)} ${s.slice(m.index + m[0].length)}`;
+  };
+  const wr = s.match(RE_WEEKDAY_REPEAT);
+  if (wr) {
+    repeat = 'w';
+    due = weekdayFrom(today, WDAY[(wr[1] || wr[2]).toLowerCase()], false);
+    cut(wr);
+  } else {
+    for (const [re, key] of RE_REPEAT) {
+      const m = s.match(re);
+      if (m) {
+        repeat = key;
+        cut(m);
+        break;
+      }
+    }
+  }
+  if (!due) {
+    const d = s.match(RE_DATE);
+    const rel = s.match(RE_REL_DAY);
+    const wd = s.match(RE_WEEKDAY);
+    if (d) {
+      const [dd, mm] = [+d[1], +d[2]];
+      let y = d[3] ? +d[3] : dayAt(today).getFullYear();
+      if (y < 100) y += 2000;
+      const probe = new Date(y, mm - 1, dd, 12);
+      if (probe.getMonth() === mm - 1 && probe.getDate() === dd) {
+        due = isoOf(probe);
+        // Ohne Jahr und schon vorbei: nächstes Jahr
+        if (!d[3] && due < today) due = isoOf(new Date(y + 1, mm - 1, dd, 12));
+        cut(d);
+      }
+    } else if (rel) {
+      const w = rel[1].toLowerCase();
+      if (w === 'heute') due = today;
+      else if (w === 'morgen') due = plusDays(today, 1);
+      else if (w === 'übermorgen') due = plusDays(today, 2);
+      else {
+        const n = NUMS[rel[2].toLowerCase()] || +rel[2];
+        due = plusDays(today, /^woche/i.test(rel[3]) ? 7 * n : n);
+      }
+      cut(rel);
+    } else if (wd) {
+      due = weekdayFrom(today, WDAY[wd[2].toLowerCase()], /^(n|k)/i.test(wd[1] || ''));
+      cut(wd);
+    }
+  }
+  if (repeat && !due) due = today;
+  const text = s.replace(/\s+/g, ' ')
+    .replace(/(?:\s(?:bis|bis\s+zum|bis\s+spätestens|spätestens|am|zum|ab|für|von))+\s*$/i, '')
+    .replace(/^\s*(?:bis|spätestens|am|ab)\s+/i, '')
+    .replace(/^[\s,;:–-]+|[\s,;:–-]+$/g, '').trim();
+  // Nur ein Datum („morgen“) ist kein Eintrag: dann bleibt der Text, wie er war
+  if (!text) return { text: String(line || '').trim(), due: '', repeat: '' };
+  return { text, due, repeat };
+}
+
+// Kurz für die Liste: „überfällig“, „heute“, „morgen“ oder „bis Fr., 18.12.“
+export function dueLabel(due, today) {
+  const iso = dueISO(due);
+  if (!iso) return null;
+  const info = dueInfo(iso, today);
+  if (info.key !== 'later') return { key: info.key, text: info.label };
+  return { key: 'later', text: `bis ${dayAt(iso).toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'numeric' })}` };
 }

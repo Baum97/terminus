@@ -47,6 +47,7 @@ Du fotografierst einen Elternbrief, ein Plakat, eine Einladung oder einen Chat-S
 | **Listen** | Aufgaben → Einkauf, Packliste, To-dos. Mit Tasks.org oder OpenTasks auf dem Handy über DAVx⁵ mit dem Anbieter abgeglichen, also mit der Familie geteilt. Ohne: lokal in Terminus, als Nachricht verschickbar |
 | **Unterpunkte** | Eine Aufgabe kann eine Abhakliste haben, z. B. „Einkauf: Milch, Eier, Brot“. Tippen auf den Text klappt sie auf; sind alle Punkte abgehakt, ist die Aufgabe erledigt. Ein fotografierter Einkaufszettel wird eine Aufgabe mit Punkten (oder auf Wunsch einzelne Aufgaben). Bei Tasks.org/OpenTasks stehen die Punkte als Checkliste („- [ ] Milch“) in der Beschreibung, so zeigen auch Tasks.org und Nextcloud Tasks sie an |
 | **Zu erledigen auf dem Start** | Fällige und überfällige Aufgaben aus allen Listen (auch Tasks.org) stehen auf der Startseite, sortiert nach überfällig, heute, morgen. Abhaken mit Rückgängig, Tippen öffnet die Aufgabe in ihrer Liste |
+| **Datum und Wiederholung** | In der Liste einfach mittippen: „Formular abgeben bis Freitag“, „Arzt anrufen morgen“, „Müll rausbringen jeden Montag“, „Miete monatlich“. Aufgeklappt: Heute, Morgen, anderes Datum, Wiederholen (täglich bis jährlich). Eine wiederkehrende Aufgabe rückt beim Abhaken auf den nächsten Termin, ihre Unterpunkte sind wieder offen (Wocheneinkauf, Packliste). Bei Tasks.org als normale Wiederholungsregel gespeichert. Der Morgen-Überblick nennt fällige Aufgaben mit |
 | **Updates** | Einstellungen → „Über Terminus“ zeigt die Version. „Nach neuer Version suchen“ fragt nur auf Knopfdruck bei GitHub nach und bietet die neue APK direkt an. Nach einem Update zeigt die App einmal, was neu ist |
 | **Nur „belegt“ teilen** | Beim Teilen eines Kalenders: andere sehen, wann du keine Zeit hast, aber nicht wofür |
 
@@ -172,7 +173,7 @@ In der Web-Version zeigt der Kalender die gemerkten Termine. Der Import landet e
 | Funktion | Was passiert |
 |---|---|
 | **Schnelleingabe** | Eine Zeile tippen oder mit dem Tastatur-Mikrofon diktieren: „Mi 16 Uhr Zahnarzt Ben“, „morgen 8:30 Elterngespräch @ Schule“, „dienstags 16 Uhr Schwimmkurs Mia bis 26.01.“. Namen aus der Familie werden zu „Für“ |
-| **Morgen-Überblick** | Jeden Tag zur gewählten Uhrzeit eine Benachrichtigung: Termine von heute, offene Mitbringsachen, Fristen von heute und morgen. Läuft auch nach einem Neustart weiter |
+| **Morgen-Überblick** | Jeden Tag zur gewählten Uhrzeit eine Benachrichtigung: Termine von heute, offene Mitbringsachen, Fristen von heute und morgen, fällige und überfällige Aufgaben (auch aus Tasks.org). Läuft auch nach einem Neustart weiter |
 | **Kalender abonnieren** | Müllabfuhr, Schule, Verein per Link (.ics/webcal). Auf Android übernimmt ICSx⁵ (Open Source, vom DAVx⁵-Team) das regelmäßige Aktualisieren |
 | **Serien setzen in den Ferien aus** | Schwimmkurs oder Training fallen in den Schulferien und an Feiertagen des Bundeslands automatisch aus (als Ausnahmen der Serie, auch in anderen Kalender-Apps sichtbar) |
 | **Termine bearbeiten** | Titel, Datum, Uhrzeit und Ort direkt in Terminus ändern, bei Serien wahlweise nur diesen Termin oder alle; einzelne Serientermine absagen |

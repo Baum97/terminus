@@ -1398,6 +1398,39 @@ public class TerminusPlugin extends Plugin {
     }
 
     @PluginMethod
+    public void setTaskDue(PluginCall call) {
+        String[] p = tasksReady(call);
+        if (p == null) return;
+        try {
+            Long due = call.getData().isNull("due") || !call.getData().has("due") ? null : call.getLong("due");
+            Tasks.setDue(getContext(), p[0], Long.parseLong(call.getString("id", "-1")), due);
+            call.resolve();
+        } catch (Exception e) {
+            call.reject("Das Datum konnte nicht gespeichert werden.", e);
+        }
+    }
+
+    @PluginMethod
+    public void setTaskRepeat(PluginCall call) {
+        String[] p = tasksReady(call);
+        if (p == null) return;
+        try {
+            Tasks.setRepeat(getContext(), p[0], Long.parseLong(call.getString("id", "-1")), call.getString("rrule", ""));
+            call.resolve();
+        } catch (Exception e) {
+            call.reject(p[2] + " hat die Wiederholung nicht übernommen.", e);
+        }
+    }
+
+    // Lokale Aufgaben mit Datum für den Morgen-Überblick (der ohne geöffnete App läuft)
+    @PluginMethod
+    public void setDueTasks(PluginCall call) {
+        JSArray items = call.getArray("items", new JSArray());
+        getContext().getSharedPreferences("terminus", android.content.Context.MODE_PRIVATE).edit().putString("due_tasks", items.toString()).apply();
+        call.resolve();
+    }
+
+    @PluginMethod
     public void deleteTask(PluginCall call) {
         String[] p = tasksReady(call);
         if (p == null) return;
