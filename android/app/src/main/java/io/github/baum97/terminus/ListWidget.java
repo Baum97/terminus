@@ -61,11 +61,13 @@ public class ListWidget extends AppWidgetProvider {
             JSONObject st = state(context);
             JSONArray items = st.optJSONArray("items");
             boolean done = false;
+            JSONObject hit = null;
             for (int i = 0; items != null && i < items.length(); i++) {
                 JSONObject it = items.getJSONObject(i);
                 if (id.equals(it.optString("id"))) {
                     done = !it.optBoolean("done");
                     it.put("done", done);
+                    hit = it;
                 }
             }
             JSONObject changes = new JSONObject(prefs.getString("changes", "{}"));
@@ -74,7 +76,18 @@ public class ListWidget extends AppWidgetProvider {
             if ("d".equals(st.optString("source"))) {
                 String[] p = Tasks.find(context);
                 if (p != null && ContextCompat.checkSelfPermission(context, p[0].equals("org.tasks.opentasks") ? "org.tasks.permission.WRITE_TASKS" : "org.dmfs.permission.WRITE_TASKS") == PackageManager.PERMISSION_GRANTED) {
-                    Tasks.setDone(context, p[0], Long.parseLong(id), done);
+                    long tid = Long.parseLong(id);
+                    if (hit != null && hit.has("next")) {
+                        // Wiederkehrend: nicht erledigen, sondern auf den nächsten Termin rücken (Terminus hat ihn ausgerechnet);
+                        // ein zweiter Tipp nimmt es zurück
+                        if (done) {
+                            Tasks.setDue(context, p[0], tid, hit.getLong("next"));
+                            if (hit.has("nextNotes")) Tasks.setNotes(context, p[0], tid, hit.getString("nextNotes"));
+                        } else {
+                            if (hit.has("due") && !hit.isNull("due")) Tasks.setDue(context, p[0], tid, hit.getLong("due"));
+                            if (hit.has("notes")) Tasks.setNotes(context, p[0], tid, hit.getString("notes"));
+                        }
+                    } else Tasks.setDone(context, p[0], tid, done);
                     written = true;
                 }
             }

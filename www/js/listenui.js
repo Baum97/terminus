@@ -187,7 +187,15 @@ function pushWidget() {
   if (!ctx.isNative || !st.current) return;
   ctx.Native.setListWidget({
     name: currentName(), source: isDevice(st.current) ? 'd' : 'l', listId: st.current,
-    items: st.items.slice(0, 40).map((i) => ({ id: isDevice(st.current) ? String(i.id) : i.id, text: i.sub?.length ? `${i.text} · ${subProgress(i.sub)}` : i.text, done: !!i.done })),
+    items: st.items.slice(0, 40).map((i) => {
+      const o = { id: isDevice(st.current) ? String(i.id) : i.id, text: i.sub?.length ? `${i.text} · ${subProgress(i.sub)}` : i.text, done: !!i.done };
+      // Tasks.org: das Widget rückt wiederkehrende Aufgaben selbst weiter (lokale Listen erledigt die App beim Öffnen)
+      if (isDevice(st.current) && i.repeat && !i.done) {
+        Object.assign(o, { due: i.due ?? null, next: dueMillis(nextDue(i.due, i.repeat, isoToday())) });
+        if (i.sub?.some((x) => x.done)) Object.assign(o, { notes: checklistNotes(i.sub, i.rest), nextNotes: checklistNotes(i.sub.map((x) => ({ ...x, done: false })), i.rest) });
+      }
+      return o;
+    }),
   }).catch(() => {});
 }
 
