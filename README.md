@@ -48,7 +48,7 @@ Du fotografierst einen Elternbrief, ein Plakat, eine Einladung oder einen Chat-S
 | **Unterpunkte** | Eine Aufgabe kann eine Abhakliste haben, z. B. „Einkauf: Milch, Eier, Brot“. Tippen auf den Text klappt sie auf; sind alle Punkte abgehakt, ist die Aufgabe erledigt. Ein fotografierter Einkaufszettel wird eine Aufgabe mit Punkten (oder auf Wunsch einzelne Aufgaben). Bei Tasks.org/OpenTasks stehen die Punkte als Checkliste („- [ ] Milch“) in der Beschreibung, so zeigen auch Tasks.org und Nextcloud Tasks sie an |
 | **Zu erledigen auf dem Start** | Fällige und überfällige Aufgaben aus allen Listen (auch Tasks.org) stehen auf der Startseite, sortiert nach überfällig, heute, morgen. Abhaken mit Rückgängig, Tippen öffnet die Aufgabe in ihrer Liste |
 | **Datum und Wiederholung** | In der Liste einfach mittippen: „Formular abgeben bis Freitag“, „Arzt anrufen morgen“, „Müll rausbringen jeden Montag“, „Miete monatlich“. Aufgeklappt: Heute, Morgen, anderes Datum, Wiederholen (täglich bis jährlich). Eine wiederkehrende Aufgabe rückt beim Abhaken auf den nächsten Termin, ihre Unterpunkte sind wieder offen (Wocheneinkauf, Packliste). Bei Tasks.org als normale Wiederholungsregel gespeichert. Der Morgen-Überblick nennt fällige Aufgaben mit |
-| **Updates** | Einstellungen → „Über Terminus“ zeigt die Version. „Nach neuer Version suchen“ fragt nur auf Knopfdruck bei GitHub nach und bietet die neue APK direkt an. Nach einem Update zeigt die App einmal, was neu ist |
+| **Updates** | Einstellungen → „Über Terminus“ zeigt die Version. „Nach neuer Version suchen“ und dann „Jetzt aktualisieren“: Terminus lädt die neue Version aus den GitHub-Releases, prüft sie (gleiche App, gleicher Schlüssel, neuer) und installiert sie selbst, ab Android 12 ohne weitere Nachfrage. Beim ersten Mal erlaubt man einmalig „Unbekannte Apps installieren“. Danach meldet eine Benachrichtigung „Terminus ist aktualisiert“. Auf Wunsch sucht Terminus beim Öffnen selbst (höchstens einmal am Tag); sonst fragt es GitHub nie |
 | **Nur „belegt“ teilen** | Beim Teilen eines Kalenders: andere sehen, wann du keine Zeit hast, aber nicht wofür |
 
 | **Gemeinsame Kasse** | Ausflug, WG, Kita-Kasse: Ausgaben eintragen, „Ben schuldet Mia 21,67 €“, Ausgleich mit wenigen Überweisungen. Mit IBAN gibt es einen **GiroCode**, den jede deutsche Banking-App scannt. Der Stand geht als Link in die Gruppe; wer ihn öffnet, trägt eigene Ausgaben ein und schickt zurück – Terminus führt alles zusammen |
@@ -205,7 +205,7 @@ Die Texterkennung läuft immer auf dem Handy. Mit KI geht danach nur der erkannt
 
 1. Auf dem Handy <https://github.com/baum97/terminus/releases/latest> öffnen und unter „Assets“ `terminus.apk` antippen. Direkter Link zur neuesten Version: <https://github.com/baum97/terminus/releases/latest/download/terminus.apk>. Jeder Merge auf `main` wird automatisch ein eigenes Release mit APK, die Änderungen stehen im Release-Text.
 2. Die APK auf dem Handy öffnen und „Installation aus unbekannten Quellen“ für den Browser bzw. Dateimanager erlauben.
-3. Neue Versionen lassen sich einfach darüber installieren, die Daten bleiben erhalten. In der App: Einstellungen → „Nach neuer Version suchen“.
+3. Neue Versionen installiert Terminus danach selbst: Einstellungen → „Nach neuer Version suchen“ → „Jetzt aktualisieren“. Die Daten bleiben erhalten.
 
 ## Web-Version
 

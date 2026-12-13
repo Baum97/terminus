@@ -1144,7 +1144,8 @@
           <a class="text-btn" id="about-news" href="#" target="_blank" rel="noopener">Was ist neu?</a>
         </div>
         <p class="hint" id="update-status" role="status" aria-live="polite"></p>
-        <p class="hint native-only">Fragt nur auf Knopfdruck bei GitHub nach, sonst nie.</p>
+        <label class="check native-only"><input type="checkbox" id="s-auto-update"> <span>Beim Öffnen nach neuen Versionen suchen (höchstens einmal am Tag)</span></label>
+        <p class="hint native-only">Terminus fragt nur bei GitHub nach, wenn du suchst oder das eingeschaltet hast. Updates installiert Terminus selbst; beim ersten Mal fragt Android einmal nach der Erlaubnis.</p>
       </fieldset>
       <div class="row">
         <button class="btn primary" value="save" id="btn-settings-save">Speichern</button>

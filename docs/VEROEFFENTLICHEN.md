@@ -66,6 +66,8 @@ Auf `main` pushen (oder einen Pull Request mergen) genügt. GitHub baut die APK 
 
 <https://github.com/baum97/terminus/releases/latest/download/terminus.apk>
 
+**Update aus der App:** Die APK aus den Releases kann sich selbst aktualisieren (`Updater.java`, Berechtigung `REQUEST_INSTALL_PACKAGES`). Sie lädt nur Dateien aus `github.com/Baum97/terminus/releases/download/` und installiert nur dieselbe App mit demselben Schlüssel und höherer Versionsnummer. Wer zum eigenen Schlüssel wechselt, muss Terminus einmal neu installieren (vorher Sicherung). Für Google Play und F-Droid muss das Selbst-Update vor der Einreichung raus (Berechtigung, `Updater`, Knopf), dort aktualisiert der Store.
+
 Für F-Droid und Play Store gilt `fastlane/metadata/android/de-DE/changelogs/default.txt`; wer für eine Store-Version einen eigenen Text will, legt `changelogs/<versionCode>.txt` an.
 
 Ein Tag `v…` oder ein über die GitHub-Oberfläche angelegtes Release bekommt die APK ebenfalls automatisch angehängt.

@@ -84,6 +84,8 @@ img { max-width: 100%; }
 [hidden] { display: none !important; }
 .native-only { display: none !important; }
 html.native .native-only { display: grid !important; }
+/* Kästchen mit Text bleiben nebeneinander, auch wenn sie nur in der App erscheinen */
+html.native .check.native-only { display: flex !important; }
 html.native .web-only { display: none !important; }
 #s-calendar { flex: 1 1 12rem; width: auto; }
 h1, h2, h3 { font-family: var(--font-display); line-height: 1.15; text-wrap: balance; margin: 0; }
@@ -908,6 +910,7 @@ html[data-view]:not([data-view="home"]):not([data-view="received"]):not([data-vi
 #update-status:empty { display: none; }
 #update-status { display: grid; gap: 8px; margin: 0; }
 .update-new { color: var(--ink); font-weight: 650; }
+#update-status progress { width: 100%; height: 8px; accent-color: var(--pen); }
 
 /* Startseite: fällige Aufgaben (Kreis hakt ab, Text öffnet die Liste) */
 .due { display: grid; gap: 8px; }

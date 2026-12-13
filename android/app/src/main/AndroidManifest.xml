@@ -83,6 +83,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- Update aus der App: Rückmeldung des Paketinstallers, danach „Terminus ist aktualisiert“ -->
+        <receiver android:name=".UpdateReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
@@ -147,6 +154,8 @@
     <!-- Morgen-Überblick -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
+    <!-- Update aus der App (Einstellungen → Über Terminus); die Erlaubnis gibt man einmalig in den Android-Einstellungen -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Listen über Tasks.org bzw. OpenTasks (DAVx⁵ gleicht sie mit dem Anbieter ab) -->
     <uses-permission android:name="org.tasks.permission.READ_TASKS" />
     <uses-permission android:name="org.tasks.permission.WRITE_TASKS" />

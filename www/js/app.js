@@ -339,21 +339,120 @@ async function searchUpdate() {
   status.textContent = 'Suche …';
   try {
     const u = await checkUpdate({ signal: AbortSignal.timeout?.(15000) });
+    noteChecked();
     if (!u.newer) {
       status.textContent = VERSION.code ? `Du hast die neueste Version (${VERSION.name}).` : 'Du hast die neueste Version.';
       return;
     }
-    const a = Object.assign(document.createElement('a'), { className: 'btn primary small', href: u.apk || u.page, target: '_blank', rel: 'noopener', textContent: 'Herunterladen und installieren' });
-    const page = Object.assign(document.createElement('a'), { className: 'text-btn', href: u.page, target: '_blank', rel: 'noopener', textContent: 'Was ist neu?' });
-    status.replaceChildren(
-      Object.assign(document.createElement('span'), { className: 'update-new', textContent: `Version ${u.name} ist da. Nach dem Herunterladen die Datei öffnen; deine Daten bleiben erhalten.` }),
-      Object.assign(document.createElement('span'), { className: 'row', }),
-    );
-    status.lastChild.append(a, page);
+    showUpdate(u);
   } catch (e) {
     status.textContent = e.name === 'TimeoutError' || e.name === 'TypeError' || e.name === 'AbortError' ? 'Keine Verbindung zu GitHub. Später noch einmal versuchen.' : e.message;
   } finally {
     btn.disabled = false;
+  }
+}
+
+const el = (tag, props) => Object.assign(document.createElement(tag), props);
+
+// Neue Version gefunden: in der App installieren (Android), sonst Download-Link
+function showUpdate(u, note = '') {
+  const status = $('#update-status');
+  const row = el('span', { className: 'row' });
+  if (isNative && u.apk) {
+    const go = el('button', { type: 'button', className: 'btn primary small', textContent: 'Jetzt aktualisieren' });
+    go.addEventListener('click', () => installUpdate(u));
+    row.append(go);
+  } else if (u.apk || u.page) row.append(el('a', { className: 'btn primary small', href: u.apk || u.page, target: '_blank', rel: 'noopener', textContent: 'Herunterladen' }));
+  if (u.page) row.append(el('a', { className: 'text-btn', href: u.page, target: '_blank', rel: 'noopener', textContent: 'Was ist neu?' }));
+  status.replaceChildren(el('span', { className: 'update-new', textContent: note || `Version ${u.name} ist da. Deine Daten bleiben beim Update erhalten.` }), row);
+}
+
+// Update aus der App: einmalig erlauben, laden (mit Fortschritt), installieren. Android beendet Terminus dabei.
+let updateListener = null;
+async function installUpdate(u) {
+  const status = $('#update-status');
+  const fallback = (msg) => {
+    status.replaceChildren(
+      el('span', { textContent: msg }),
+      el('span', { className: 'row' }),
+    );
+    status.lastChild.append(el('a', { className: 'btn small', href: u.apk, target: '_blank', rel: 'noopener', textContent: 'Stattdessen herunterladen' }));
+  };
+  let sup;
+  try {
+    sup = await Native.updateSupport();
+  } catch {
+    // Ältere App ohne Update-Funktion: Download wie bisher
+    return openExternal(u.apk);
+  }
+  if (!sup.allowed) {
+    status.replaceChildren(
+      el('span', { className: 'update-new', textContent: 'Einmal erlauben: Android öffnet gleich die Einstellung „Unbekannte Apps installieren“. Dort den Schalter für Terminus einschalten und zurückkommen, dann geht es von selbst weiter.' }),
+      el('span', { className: 'row' }),
+    );
+    const ok = el('button', { type: 'button', className: 'btn primary small', textContent: 'Einstellung öffnen' });
+    status.lastChild.append(ok);
+    ok.focus();
+    await new Promise((res) => ok.addEventListener('click', res, { once: true }));
+    const r = await Native.openInstallPermission().catch(() => ({ allowed: false }));
+    if (!r.allowed) return fallback('Ohne die Erlaubnis kann Terminus sich nicht selbst aktualisieren. Du kannst die neue Version auch herunterladen und die Datei öffnen.');
+  }
+  const bar = el('progress', { max: 100 });
+  bar.setAttribute('aria-label', 'Download');
+  const text = el('span', { textContent: `Lade Version ${u.name} …` });
+  status.replaceChildren(text, bar);
+  updateListener?.remove?.();
+  updateListener = await Native.addListener('updateStatus', (st) => {
+    if (st.state === 'download') {
+      if (st.percent >= 0) bar.value = st.percent;
+      else bar.removeAttribute('value');
+      text.textContent = `Lade Version ${u.name} …${st.percent >= 0 ? ` ${st.percent} %` : ''}`;
+    } else if (st.state === 'check') text.textContent = 'Prüfe die Datei …';
+    else if (st.state === 'install') {
+      bar.removeAttribute('value');
+      text.textContent = sup.silent
+        ? `Installiere Version ${u.name}. Terminus schließt sich gleich kurz; danach öffnest du es über die Benachrichtigung oder das App-Symbol.`
+        : `Installiere Version ${u.name} …`;
+    } else if (st.state === 'confirm') {
+      bar.remove();
+      text.textContent = 'Bitte im Fenster von Android auf „Aktualisieren“ tippen. Terminus schließt sich danach kurz.';
+    } else if (st.state === 'aborted') showUpdate(u, 'Update abgebrochen. Du kannst es jederzeit noch einmal starten.');
+    else if (st.state === 'error') fallback(st.message || 'Das Update hat nicht geklappt.');
+  });
+  try {
+    const r = await Native.installUpdate({ url: u.apk });
+    if (!r.started) text.textContent = 'Das Update läuft schon.';
+  } catch (e) {
+    fallback(e.message || 'Das Update hat nicht geklappt.');
+  }
+}
+
+// Optional: beim Öffnen höchstens einmal am Tag nachsehen (Einstellungen → Über Terminus)
+const CHECKED = 'terminus.update.geprueft';
+function noteChecked() {
+  try {
+    localStorage.setItem(CHECKED, String(Date.now()));
+  } catch {
+    // egal
+  }
+}
+async function autoCheckUpdate() {
+  if (!isNative || !state.settings.autoUpdate || !VERSION.code) return;
+  try {
+    if (Date.now() - Number(localStorage.getItem(CHECKED) || 0) < 20 * 3600e3) return;
+  } catch {
+    return;
+  }
+  const u = await checkUpdate({ signal: AbortSignal.timeout?.(15000) }).catch(() => null);
+  if (!u) return;
+  noteChecked();
+  if (u.newer) {
+    toast(`Version ${u.name} ist da.`, { action: { label: 'Aktualisieren', run: async () => {
+      await openSettings();
+      $('#about-version').closest('fieldset').scrollIntoView({ block: 'center' });
+      showUpdate(u);
+      installUpdate(u);
+    } } });
   }
 }
 
@@ -1555,6 +1654,7 @@ async function openSettings() {
   $('#s-brief').checked = !!state.settings.brief;
   $('#s-brief-time').value = state.settings.briefTime || '07:00';
   $('#s-lock').checked = !!state.settings.lock;
+  $('#s-auto-update').checked = !!state.settings.autoUpdate;
   $('#backup-confirm').hidden = true;
   $('#s-owner-name').value = state.settings.ownerName || '';
   $('#s-abo-server').value = state.settings.aboServer || '';
@@ -1605,6 +1705,7 @@ function saveSettings() {
     brief: $('#s-brief').checked,
     briefTime: $('#s-brief-time').value || '07:00',
     lock: $('#s-lock').checked,
+    autoUpdate: $('#s-auto-update').checked,
     ownerName: $('#s-owner-name').value.trim(),
     aboServer: $('#s-abo-server').value.trim(),
     ownerEmail: $('#s-owner-email').value.trim().toLowerCase(),
@@ -2145,6 +2246,7 @@ async function init() {
   await route();
   noteUpdated();
   republishStale().catch(() => {});
+  autoCheckUpdate().catch(() => {});
   if (!isNative && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

@@ -1442,6 +1442,61 @@ public class TerminusPlugin extends Plugin {
         }
     }
 
+    /* ---------- Update aus der App ---------- */
+
+    // { allowed }: darf Terminus Updates installieren („Unbekannte Apps installieren“)?
+    @PluginMethod
+    public void updateSupport(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("supported", true);
+        r.put("allowed", Updater.allowed(getContext()));
+        r.put("silent", Build.VERSION.SDK_INT >= 31);
+        call.resolve(r);
+    }
+
+    // Öffnet die Einstellung „Unbekannte Apps installieren“ für Terminus; → { allowed } nach der Rückkehr
+    @PluginMethod
+    public void openInstallPermission(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 26 || Updater.allowed(getContext())) {
+            JSObject r = new JSObject();
+            r.put("allowed", Updater.allowed(getContext()));
+            call.resolve(r);
+            return;
+        }
+        Intent i = new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES, Uri.parse("package:" + getContext().getPackageName()));
+        try {
+            startActivityForResult(call, i, "installPermissionResult");
+        } catch (ActivityNotFoundException e) {
+            call.reject("Die Einstellung lässt sich auf diesem Handy nicht öffnen.", "missing");
+        }
+    }
+
+    @ActivityCallback
+    private void installPermissionResult(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject r = new JSObject();
+        r.put("allowed", Updater.allowed(getContext()));
+        call.resolve(r);
+    }
+
+    // Lädt die APK eines Releases und installiert sie; Fortschritt kommt als Ereignis „updateStatus“
+    @PluginMethod
+    public void installUpdate(PluginCall call) {
+        String url = call.getString("url", "");
+        if (!Updater.validUrl(url)) {
+            call.reject("Nur Versionen aus den Terminus-Releases lassen sich installieren.", "invalid");
+            return;
+        }
+        if (!Updater.allowed(getContext())) {
+            call.reject("Terminus darf noch keine Updates installieren.", "denied");
+            return;
+        }
+        Updater.listener = (s) -> notifyListeners("updateStatus", s);
+        JSObject r = new JSObject();
+        r.put("started", Updater.start(getContext(), url));
+        call.resolve(r);
+    }
+
     /* ---------- Spracheingabe ---------- */
 
     // Nutzt die Spracherkennung des Handys (z. B. FUTO Voice, Kõnele, Sayboard oder Google).
