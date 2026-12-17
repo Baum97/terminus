@@ -4,6 +4,10 @@ android {
     testOptions {
         unitTests {
             includeAndroidResources = true
+            // Robolectric lädt sein Android-Abbild selbst; auf GitHub über Googles Maven-Spiegel (wie die übrigen Pakete)
+            all {
+                if (System.getenv('CI')) systemProperty 'robolectric.dependency.repo.url', 'https://maven-central.storage-download.googleapis.com/maven2'
+            }
         }
     }
     namespace = "io.github.baum97.terminus"

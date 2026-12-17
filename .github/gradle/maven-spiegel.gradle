@@ -1,0 +1,21 @@
+// Nur für den Build auf GitHub: Maven Central zuerst über Googles Spiegel laden.
+// Maven Central selbst weist die geteilten GitHub-Rechner oft mit „429 Too Many Requests“ ab.
+def spiegel = 'https://maven-central.storage-download.googleapis.com/maven2/'
+def zuerst = { RepositoryHandler repos ->
+    def m = repos.maven {
+        name = 'MavenCentralSpiegel'
+        url = spiegel
+        // Android- und Google-Pakete liegen nur bei google(), dort nicht erst nachfragen
+        content {
+            ['androidx\\..*', 'com\\.android(\\..*)?', 'com\\.google\\.android\\..*',
+             'com\\.google\\.gms', 'com\\.google\\.testing\\..*', 'com\\.google\\.firebase(\\..*)?'].each { excludeGroupByRegex it }
+        }
+    }
+    repos.remove(m)
+    repos.addFirst(m)
+}
+beforeSettings { settings -> zuerst(settings.pluginManagement.repositories) }
+allprojects {
+    zuerst(buildscript.repositories)
+    zuerst(repositories)
+}

@@ -48,6 +48,12 @@ jobs:
           java-version: 21
           cache: gradle
 
+      # Maven Central weist GitHub-Rechner oft mit „429 Too Many Requests“ ab: Googles Spiegel zuerst
+      - name: Maven-Spiegel einrichten
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/maven-spiegel.gradle ~/.gradle/init.d/
+
       - name: Schulferien laden (OpenHolidays)
         run: node scripts/ferien.mjs || echo "::warning::Ferien-Daten nicht geladen, App zeigt nur Feiertage"
 
@@ -60,7 +66,12 @@ jobs:
         working-directory: android
         run: |
           chmod +x gradlew
-          ./gradlew assembleDebug --no-daemon
+          # Bis zu drei Versuche, falls ein Paket-Server kurz nicht antwortet
+          for i in 1 2 3; do
+            ./gradlew assembleDebug --no-daemon && break
+            [ "$i" = 3 ] && exit 1
+            echo "::warning::APK-Build Versuch $i fehlgeschlagen, neuer Versuch in 30 s"; sleep 30
+          done
           cp app/build/outputs/apk/debug/app-debug.apk ../terminus.apk
 
       - uses: actions/upload-artifact@v4
