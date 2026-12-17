@@ -2276,8 +2276,11 @@ async function init() {
   await applyLangReady;
   await route();
   noteUpdated();
-  republishStale().catch(() => {});
-  autoCheckUpdate().catch(() => {});
+  // Hintergrundarbeit erst, wenn die erste Ansicht steht (schnellerer Start)
+  idle(() => {
+    republishStale().catch(() => {});
+    autoCheckUpdate().catch(() => {});
+  });
   // Einmalig: vorhandene Wallet-Karten ans Widget geben (erst, wenn die App frei ist)
   if (isNative) idle(() => F.wallet().then((m) => m.syncWidget()).catch(() => {}));
   if (!isNative && 'serviceWorker' in navigator && location.protocol !== 'file:') {

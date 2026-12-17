@@ -81,9 +81,10 @@ public class HubWidget extends AppWidgetProvider {
         if (evs == null) evs = WidgetData.events(ctx, 2, 60);
         String k = "hub/" + id + "/";
 
-        // Kopf: Datum und kurzer Überblick; Tippen öffnet Terminus
-        v.setTextViewText(R.id.hub_date, WidgetData.headDate());
-        String summary = WidgetData.summary(ctx, evs);
+        // Kopf: Datum und kurzer Überblick; Tippen öffnet Terminus. Schmal: kürzer, ohne Symbole in den Tabs
+        boolean narrow = width(ctx, id) < 290;
+        v.setTextViewText(R.id.hub_date, narrow ? WidgetData.headDateShort() : WidgetData.headDate());
+        String summary = WidgetData.summary(ctx, evs, narrow);
         v.setTextViewText(R.id.hub_summary, summary);
         v.setViewVisibility(R.id.hub_summary, summary.isEmpty() ? View.GONE : View.VISIBLE);
         v.setOnClickPendingIntent(R.id.hub_head, Widgets.open(ctx, k + "head", "home"));
@@ -93,7 +94,7 @@ public class HubWidget extends AppWidgetProvider {
         v.setContentDescription(R.id.hub_add, tab == EVENTS ? "Termin eintragen" : tab == TASKS ? "Aufgabe hinzufügen" : "Karte in die Wallet legen");
 
         // Tabs: der gewählte ist gefüllt; schmale Widgets zeigen nur die Wörter
-        boolean icons = width(ctx, id) >= 290;
+        boolean icons = !narrow;
         for (int i = 0; i < 3; i++) {
             boolean on = i == tab;
             v.setInt(TAB[i], "setBackgroundResource", on ? R.drawable.w_tab_on : R.drawable.w_tab_off);

@@ -453,16 +453,29 @@ final class WidgetData {
         return new SimpleDateFormat("EEEE, d. MMMM", DE).format(new Date());
     }
 
+    /** Für schmale Widgets: "Do., 17. Dez." */
+    static String headDateShort() {
+        return new SimpleDateFormat("EE, d. MMM", DE).format(new Date()).replace("..", ".");
+    }
+
     /** Kurzer Überblick unter dem Datum, z. B. "2 Termine heute · 3 Aufgaben offen". */
     static String summary(Context ctx, List<Ev> evs) {
+        return summary(ctx, evs, false);
+    }
+
+    /** compact: "2 Termine · 5 offen" für schmale Widgets. */
+    static String summary(Context ctx, List<Ev> evs, boolean compact) {
         String today = todayIso();
         int ev = 0;
         for (Ev e : evs) if (e.day.equals(today)) ev++;
         List<String> parts = new ArrayList<>();
-        if (calendarAllowed(ctx)) parts.add(ev == 0 ? "Heute keine Termine mehr" : ev == 1 ? "1 Termin heute" : ev + " Termine heute");
+        if (calendarAllowed(ctx)) {
+            if (compact) parts.add(ev == 0 ? "Heute frei" : ev == 1 ? "1 Termin" : ev + " Termine");
+            else parts.add(ev == 0 ? "Heute keine Termine mehr" : ev == 1 ? "1 Termin heute" : ev + " Termine heute");
+        }
         TaskList l = taskList(ctx);
         int open = l.open();
-        if (l.known && open > 0) parts.add(open == 1 ? "1 Aufgabe offen" : open + " Aufgaben offen");
+        if (l.known && open > 0) parts.add(compact ? open + " offen" : open == 1 ? "1 Aufgabe offen" : open + " Aufgaben offen");
         return android.text.TextUtils.join(" · ", parts);
     }
 }

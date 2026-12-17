@@ -44,7 +44,9 @@ export function initKanal(c) {
   });
   updateBanner();
   document.addEventListener('visibilitychange', () => !document.hidden && checkChanged());
-  checkChanged();
+  // Den ganzen Kalender lesen erst, wenn die App frei ist, nicht beim Start
+  if ('requestIdleCallback' in window) requestIdleCallback(() => checkChanged(), { timeout: 6000 });
+  else setTimeout(checkChanged, 2000);
 }
 
 /* ---------- Absender ---------- */

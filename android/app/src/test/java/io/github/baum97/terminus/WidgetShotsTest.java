@@ -49,7 +49,7 @@ import org.robolectric.annotation.GraphicsMode;
  */
 @RunWith(RobolectricTestRunner.class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = 35, qualifiers = "w411dp-h891dp-xhdpi")
+@Config(sdk = 34, qualifiers = "w411dp-h891dp-xhdpi")
 public class WidgetShotsTest {
 
     private Context ctx;
@@ -183,6 +183,11 @@ public class WidgetShotsTest {
             String kind = tab == 0 ? WidgetService.EVENTS : tab == 1 ? WidgetService.TASKS : WidgetService.CARDS;
             shot("hub-" + kind + suffix, HubWidget.build(ctx, hub, null), R.id.hub_list, WidgetService.rows(ctx, kind), 340, 330);
         }
+        // Hoch: alle Zeilenarten auf einmal (ganztägig, mehrere Tage, Erledigt)
+        ctx.getSharedPreferences(WidgetData.PREFS, Context.MODE_PRIVATE).edit().putInt("tab_" + hub, 0).commit();
+        shot("hub-events-hoch" + suffix, HubWidget.build(ctx, hub, null), R.id.hub_list, WidgetService.rows(ctx, WidgetService.EVENTS), 340, 640);
+        ctx.getSharedPreferences(WidgetData.PREFS, Context.MODE_PRIVATE).edit().putInt("tab_" + hub, 1).commit();
+        shot("hub-tasks-hoch" + suffix, HubWidget.build(ctx, hub, null), R.id.hub_list, WidgetService.rows(ctx, WidgetService.TASKS), 340, 640);
         int narrow = newWidget(HubWidget.class, 250);
         shot("hub-schmal" + suffix, HubWidget.build(ctx, narrow, null), R.id.hub_list, WidgetService.rows(ctx, WidgetService.EVENTS), 250, 300);
         int today = newWidget(TerminusWidget.class, 340);

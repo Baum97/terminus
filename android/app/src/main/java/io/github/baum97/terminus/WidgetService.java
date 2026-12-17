@@ -74,14 +74,14 @@ public class WidgetService extends RemoteViewsService {
         switch (kind) {
             case TASKS: return taskRows(ctx);
             case CARDS: return cardRows(ctx);
-            case TODAY: return eventRows(ctx, 7, 25);
-            default: return eventRows(ctx, 14, 40);
+            case TODAY: return eventRows(ctx, 7, 25, true);
+            default: return eventRows(ctx, 14, 40, false);
         }
     }
 
     /* ---------- Termine ---------- */
 
-    static List<RemoteViews> eventRows(Context ctx, int days, int max) {
+    static List<RemoteViews> eventRows(Context ctx, int days, int max, boolean compact) {
         List<RemoteViews> out = new ArrayList<>();
         String today = WidgetData.todayIso();
         long now = System.currentTimeMillis();
@@ -90,18 +90,19 @@ public class WidgetService extends RemoteViewsService {
         for (WidgetData.Ev e : WidgetData.events(ctx, days, max)) {
             if (!e.day.equals(last)) {
                 last = e.day;
-                out.add(dayRow(ctx, e.day, today));
+                out.add(dayRow(ctx, e.day, today, compact));
             }
             out.add(eventRow(ctx, e, today, now, dayStart));
         }
         return out;
     }
 
-    private static RemoteViews dayRow(Context ctx, String day, String today) {
+    private static RemoteViews dayRow(Context ctx, String day, String today, boolean compact) {
         RemoteViews r = new RemoteViews(ctx.getPackageName(), R.layout.w_row_day);
         String name = WidgetData.dayName(day, today);
         r.setTextViewText(R.id.r_day, name);
-        boolean near = name.equals("Heute") || name.equals("Morgen");
+        // Neben dem großen Datum (Heute-Widget) wäre der heutige Wochentag doppelt
+        boolean near = (name.equals("Heute") && !compact) || name.equals("Morgen");
         r.setTextViewText(R.id.r_day_sub, near ? WidgetData.weekday(day) : "");
         r.setOnClickFillInIntent(R.id.r_root, new Intent().putExtra("what", "day").putExtra("date", day));
         r.setContentDescription(R.id.r_root, name + (near ? ", " + WidgetData.weekday(day) : "") + ". Tippen öffnet den Tag.");
@@ -116,7 +117,7 @@ public class WidgetService extends RemoteViewsService {
         boolean running = !e.allDay && e.begin <= now && e.end > now;
         if (e.allDay) {
             r.setTextViewText(R.id.r_time, "ganztägig");
-            r.setTextViewTextSize(R.id.r_time, TypedValue.COMPLEX_UNIT_SP, 12);
+            r.setTextViewTextSize(R.id.r_time, TypedValue.COMPLEX_UNIT_SP, 11);
             r.setViewVisibility(R.id.r_end, View.GONE);
             when = "ganztägig";
         } else if (e.begin < dayStart) {
@@ -193,7 +194,7 @@ public class WidgetService extends RemoteViewsService {
         List<String> meta = new ArrayList<>();
         if (t.rolled) meta.add("wieder dran: " + t.rolledTo);
         else {
-            if (!t.prog.isEmpty()) meta.add(t.prog.replace("/", " von ") + " erledigt");
+            if (!t.prog.isEmpty()) meta.add(t.prog);
             if (!t.rep.isEmpty()) meta.add(t.rep);
         }
         r.setViewVisibility(R.id.r_meta_box, meta.isEmpty() ? View.GONE : View.VISIBLE);
@@ -214,8 +215,11 @@ public class WidgetService extends RemoteViewsService {
         if (t.rrule != null) fill.putExtra("rrule", t.rrule);
         if (t.notes != null) fill.putExtra("notes", t.notes);
         r.setOnClickFillInIntent(R.id.r_root, fill);
+        List<String> spoken = new ArrayList<>();
+        if (!t.prog.isEmpty()) spoken.add(t.prog.replace("/", " von ") + " Unterpunkten erledigt");
+        if (!t.rep.isEmpty()) spoken.add(t.rep);
         String state = t.rolled ? "abgehakt, " + meta.get(0) + ". Tippen nimmt es zurück."
-            : t.done ? "erledigt. Tippen macht es wieder offen." : "offen" + chipText + (meta.isEmpty() ? "" : ", " + android.text.TextUtils.join(", ", meta)) + ". Tippen hakt ab.";
+            : t.done ? "erledigt. Tippen macht es wieder offen." : "offen" + chipText + (spoken.isEmpty() ? "" : ", " + android.text.TextUtils.join(", ", spoken)) + ". Tippen hakt ab.";
         r.setContentDescription(R.id.r_root, t.text + ", " + state);
         return r;
     }
