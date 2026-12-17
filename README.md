@@ -75,7 +75,7 @@ Der Bereich **Gemeinsam** (früher „Familie“) zeigt Kacheln statt langer Lis
 | **Infokarte** | Kinderarzt, Allergien, Medikamente, Notfallkontakte je Person – Telefonnummern antippbar, als Link an Babysitter oder Großeltern. Mit Geburtsdatum schlägt Terminus die **U-Untersuchungen (U2–U9, J1)** als Erinnerungen vor |
 | **Geschenkideen** | Ideen je Person übers Jahr sammeln (Geburtstage auch aus dem Adressbuch), jährliche Erinnerung eine Woche vorher mit den Ideen |
 | **Abfuhrkalender** | Abfuhrplan fotografieren oder als PDF öffnen: Restmüll, Bio, Papier, Gelber Sack … werden Termine mit Erinnerung am Vorabend um 19 Uhr. Mit dem .ics-Link des Abfallbetriebs (Suche über Qwant) aktualisiert sich der Kalender von selbst. Eine bundesweite Schnittstelle gibt es nicht |
-| **Listen-Widget** | Die gewählte Liste (z. B. Einkauf) auf dem Startbildschirm abhaken. Bei Tasks.org/OpenTasks direkt in der geteilten Liste, bei lokalen Listen übernimmt Terminus die Häkchen beim nächsten Öffnen |
+| **Listen-Widget** | Die gewählte Liste (z. B. Einkauf) auf dem Startbildschirm abhaken, mit Fälligkeit, Unterpunkten und Wiederholung. Tasks.org/OpenTasks-Listen liest das Widget frisch, so erscheint auch, was andere eintragen; bei lokalen Listen übernimmt Terminus die Häkchen beim nächsten Öffnen |
 | **Sprachen** | Oberfläche auf Deutsch, Englisch, Türkisch, Arabisch (von rechts nach links) und Ukrainisch. Wer einen Termin-, Kalender- oder Abstimmungslink öffnet, bekommt automatisch die Sprache seines Handys. Übersetzt sind Start, Einführung, Empfangsseiten, Abstimmen und Zusagen; die übrigen Bereiche folgen |
 
 ## Pläne, Briefe, Urlaub, Tickets
@@ -162,7 +162,8 @@ Terminus ersetzt Google Kalender, ohne eigene Cloud. Synchronisiert wird über d
 | **Aufgaben** | Fristen und Mitbringlisten aller Termine: überfällig, diese Woche, später, erledigt |
 | **Familie** | Mitglieder (Kinder, Erwachsene), Familienkalender wählen, Anleitung für Android und iPhone an alle schicken |
 | **Umzugshelfer** | EU-Anbieter mit Server-Adressen, DAVx⁵ einrichten, Google-Export (ZIP) oder .ics importieren, Kontakte mitnehmen, Google-Sync abschalten, Status („2 Kalender laufen noch über Google“) |
-| **Widget** | Startbildschirm: Termine von heute und morgen |
+| **Widgets** | „Terminus“ mit Tabs für Termine, Aufgaben und Karten: oben Datum und Überblick, „Zettel fotografieren“ und „+“ (passend zum Tab). Tippen öffnet den Termin, das Ticket groß und hell oder hakt ab. Dazu „Heute“ (Datum und die Termine der Woche) und die Liste. Hell und dunkel in den Farben der App |
+| **Sparsam** | Widgets wecken das Handy nicht: Sie zeichnen nur neu, wenn sich Kalender oder Tasks.org ändern, ein Termin beginnt oder endet oder ein neuer Tag anfängt. Geteilte Kalender werden nur hochgeladen, wenn sich etwas geändert hat |
 
 **Wie die Familie Häkchen teilt:** Mitbringliste, „Für“ und „Zuständig“ stehen lesbar in der Terminbeschreibung (`☐ Laterne`, `Für: Mia`, `Zuständig: Papa`). Die Beschreibung wird per CalDAV an alle verteilt, und jede Kalender-App zeigt sie verständlich an. Erledigte Fristen bekommen ein „✓“ vor den Titel. So braucht es keinen eigenen Server und keine eigene Datenbank.
 
@@ -302,7 +303,10 @@ www/                      Web-App, wird auch in die Android-App gepackt
   js/config.js            öffentliche Adressen (Web-Version, Server)
 android/                  Android-Projekt (Capacitor)
   …/TerminusPlugin.java   Teilen-Menü, Kalender lesen/schreiben, Adressbuch, Geburtstage, Einladungs-Mail
-  …/TerminusWidget.java   Startbildschirm-Widget
+  …/HubWidget.java        Startbildschirm-Widget mit Tabs (Termine, Aufgaben, Karten)
+  …/TerminusWidget.java   Startbildschirm-Widget: Heute
+  …/WidgetService.java    Zeilen der Widget-Listen; WidgetData.java liest Kalender, Liste, Wallet
+  …/Widgets.java          Neu zeichnen ohne Wecken (WidgetSync: Änderungen, WidgetTick: Tageswechsel)
   …/MorningBrief.java     Morgen-Überblick (Wecker, Neustart, Benachrichtigung)
   …/ListWidget.java       Startbildschirm-Widget: Liste zum Abhaken
   …/Tasks.java            Listen über die OpenTasks-Schnittstelle (Tasks.org, OpenTasks)
