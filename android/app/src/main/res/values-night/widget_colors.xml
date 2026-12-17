@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="w_bg">#151C2D</color>
+    <color name="w_track">#1F2740</color>
+    <color name="w_ink">#EDF0F7</color>
+    <color name="w_soft">#A5AFC6</color>
+    <color name="w_faint">#7C87A3</color>
+    <color name="w_line">#252E45</color>
+    <color name="w_pen">#93A4FF</color>
+    <color name="w_pen_ink">#0C111D</color>
+    <color name="w_pen_soft">#252F52</color>
+    <color name="w_coral">#F2837A</color>
+    <color name="w_coral_soft">#3A1F22</color>
+    <color name="w_green">#62D39D</color>
+    <color name="w_green_soft">#15302A</color>
+</resources>

@@ -29,9 +29,31 @@ export function initWallet(c) {
   $('#wa-app-row').hidden = !ctx.isNative;
 }
 
+// Startbildschirm-Widget, Tab „Karten“: nur Titel, Art und Datum, die Dateien bleiben in der App
+function pushWidget(items) {
+  if (!ctx.isNative) return;
+  ctx.Native.setWalletWidget({ items: items.map(({ id, title, date, kind, appLabel }) => ({ id, title, date: date || '', kind: kind || '', appLabel: appLabel || '' })) }).catch(() => {});
+  try {
+    localStorage.setItem('terminus.widget.karten', '1');
+  } catch {
+    // ohne Speicher: beim nächsten Start noch einmal
+  }
+}
+
+// Einmal nach dem Update auf die Widget-Version: vorhandene Karten ans Widget geben
+export async function syncWidget() {
+  try {
+    if (localStorage.getItem('terminus.widget.karten')) return;
+  } catch {
+    return;
+  }
+  pushWidget(sortItems(await allItems(), toISO(new Date())));
+}
+
 export async function renderWallet() {
   try {
     cache = sortItems(await allItems(), toISO(new Date()));
+    pushWidget(cache);
   } catch {
     cache = [];
     $('#wl-empty').textContent = 'Der Speicher für die Wallet ist in diesem Browser nicht verfügbar (z. B. privater Modus).';

@@ -60,8 +60,16 @@
 
         </activity>
 
-        <!-- Startbildschirm-Widget: heute und morgen -->
-        <receiver android:name=".TerminusWidget" android:exported="false" android:label="Terminus: Heute">
+        <!-- Startbildschirm-Widget mit Tabs: Termine, Aufgaben, Karten -->
+        <receiver android:name=".HubWidget" android:exported="false" android:label="@string/widget_hub_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_hub_info" />
+        </receiver>
+
+        <!-- Startbildschirm-Widget: Datum und die nächsten Termine -->
+        <receiver android:name=".TerminusWidget" android:exported="false" android:label="@string/widget_today_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
@@ -69,11 +77,27 @@
         </receiver>
 
         <!-- Startbildschirm-Widget: Liste zum Abhaken -->
-        <receiver android:name=".ListWidget" android:exported="false" android:label="Terminus: Liste">
+        <receiver android:name=".ListWidget" android:exported="false" android:label="@string/widget_list_label">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_list_info" />
+        </receiver>
+
+        <!-- Zeilen der Widget-Listen (nur, wenn der Startbildschirm sie braucht) -->
+        <service android:name=".WidgetService" android:exported="false" android:permission="android.permission.BIND_REMOTEVIEWS" />
+
+        <!-- Widgets aktuell halten, ohne das Handy zu wecken: Änderungen an Kalender und Tasks.org … -->
+        <service android:name=".WidgetSync" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
+
+        <!-- … und Tageswechsel, Terminbeginn und -ende, Zeitumstellung, Neustart -->
+        <receiver android:name=".WidgetTick" android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.LOCALE_CHANGED" />
+            </intent-filter>
         </receiver>
 
         <!-- Morgen-Überblick: Wecker und Neustart -->

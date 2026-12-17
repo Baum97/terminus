@@ -10,7 +10,7 @@ import { fromISO, isoWeek, fmtWhen, fmtDate, fmtRepeat, WD_SHORT, MONTHS_SHORT, 
 import * as store from './store.js';
 import { CONFIG } from './config.js';
 import { isNative, Native } from './native.js';
-import { initHub, onShow, invalidateBirthdays, setSearch, upNext, openItem } from './hub.js';
+import { initHub, onShow, invalidateBirthdays, setSearch, upNext, openItem, openDay } from './hub.js';
 import { quickParse } from './quick.js';
 import { initAbo, openShareCalendar, getAbos, setAbos, republishSoon, republishStale, handleAboCode, buildIcs, drawQR as drawQrCode } from './abo.js';
 import { initKanal, handleKanalCode, getSubscriptions, setSubscriptions, getOwnChannels, setOwnChannels, endSubscription, webSubscriptionEvents, subscribedCalendarIds } from './kanalui.js';
@@ -1774,6 +1774,33 @@ async function takeSharedFile() {
   return false;
 }
 
+// Erst, wenn die App nichts Wichtigeres zu tun hat
+const idle = (fn) => ('requestIdleCallback' in window ? requestIdleCallback(fn, { timeout: 5000 }) : setTimeout(fn, 1500));
+
+// Sprünge aus den Startbildschirm-Widgets
+function openFromWidget(w) {
+  const what = w.what || 'home';
+  if (what === 'event' || what === 'day') return openDay(w.date, what === 'event' ? { id: w.eventId, begin: w.begin } : null).catch(fail);
+  if (what === 'ticket') {
+    show('wallet');
+    return F.wallet().then((m) => m.show(w.id)).catch(fail);
+  }
+  if (what === 'new') {
+    // "+" passt zum Tab: Termin, Aufgabe oder Karte; Eingabefeld gleich mit Tastatur
+    const target = { tasks: ['tasks', '#ls-input'], cards: ['wallet', 'label[for="wl-file"]'] }[w.tab] || ['calendar', '#quick-cal'];
+    show(target[0]);
+    setTimeout(() => {
+      const el = $(target[1]);
+      if (!el) return;
+      if (el.tagName === 'LABEL') el.setAttribute('tabindex', '-1');
+      el.focus();
+      if (el.tagName === 'INPUT') Native.showKeyboard().catch(() => {});
+    }, 250);
+    return;
+  }
+  show(['calendar', 'tasks', 'wallet', 'home'].includes(what) ? what : 'home');
+}
+
 async function takeNativeShare() {
   try {
     const shared = await Native.takeShared();
@@ -1784,6 +1811,10 @@ async function takeNativeShare() {
     if (shared.action === 'kanal') {
       const d = new URL(shared.link).searchParams.get('d');
       if (d) return handleKanalCode(d);
+    }
+    if (shared.action === 'widget') {
+      openFromWidget(shared.widget || {});
+      return true;
     }
     if (shared.action === 'tasks') {
       show('tasks');
@@ -2247,6 +2278,8 @@ async function init() {
   noteUpdated();
   republishStale().catch(() => {});
   autoCheckUpdate().catch(() => {});
+  // Einmalig: vorhandene Wallet-Karten ans Widget geben (erst, wenn die App frei ist)
+  if (isNative) idle(() => F.wallet().then((m) => m.syncWidget()).catch(() => {}));
   if (!isNative && 'serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }

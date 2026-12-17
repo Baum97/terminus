@@ -510,10 +510,10 @@ const STEP_VIEWS = {
   },
 
   widget: (st) => ({
-    explain: 'Die Termine von heute und morgen direkt auf dem Startbildschirm.',
-    cmd: 'Widget „Terminus: Heute“ → Startbildschirm\n→ Android fragt einmal „Hinzufügen?“',
+    explain: 'Termine, Aufgaben und Karten auf dem Startbildschirm: oben umschalten, mit einem Tipp abhaken oder öffnen.',
+    cmd: 'Widget „Terminus“ → Startbildschirm\n→ Android fragt einmal „Hinzufügen?“',
     actions: [{ label: 'Ausführen', run: async () => {
-      const r = await ctx.Native.pinWidget();
+      const r = await ctx.Native.pinWidget({ kind: 'hub' });
       if (!r.requested) return 'Lange auf den Startbildschirm drücken → Widgets → Terminus.';
       return '';
     } }],

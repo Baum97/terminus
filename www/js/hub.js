@@ -169,6 +169,18 @@ export async function upNext(max = 5) {
 
 export const openItem = (item) => openEvent(item);
 
+// Sprung aus dem Widget: Tag im Kalender zeigen und, wenn angetippt, den Termin öffnen
+export async function openDay(iso, ev) {
+  cal.selected = /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso : toISO(new Date());
+  cal.mode = 'day';
+  ctx.show('calendar');
+  if (!ev?.id) return;
+  const items = await loadItems(cal.selected, cal.selected).catch(() => []);
+  const hit = items.find((i) => String(i.id) === String(ev.id) && (!ev.begin || Number(i.begin) === Number(ev.begin)))
+    || items.find((i) => String(i.id) === String(ev.id));
+  if (hit) openEvent(hit);
+}
+
 /* ---------- Suche ---------- */
 
 // Ein Jahr zurück und ein Jahr voraus; Serien erscheinen einmal (nächstes Vorkommen)

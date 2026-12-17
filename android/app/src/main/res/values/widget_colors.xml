@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Farben der Startbildschirm-Widgets, dieselben wie in der App (hell; dunkel in values-night) -->
+<resources>
+    <color name="w_bg">#FFFFFF</color>
+    <color name="w_track">#F0F2F8</color>
+    <color name="w_ink">#121A33</color>
+    <color name="w_soft">#5A6480</color>
+    <color name="w_faint">#8A93AB</color>
+    <color name="w_line">#E7E9F1</color>
+    <color name="w_pen">#2F43CF</color>
+    <color name="w_pen_ink">#FFFFFF</color>
+    <color name="w_pen_soft">#E8EBFC</color>
+    <color name="w_coral">#C9372D</color>
+    <color name="w_coral_soft">#FBE9E7</color>
+    <color name="w_green">#18784D</color>
+    <color name="w_green_soft">#E3F3EA</color>
+</resources>

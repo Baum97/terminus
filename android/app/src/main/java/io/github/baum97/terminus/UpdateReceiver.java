@@ -28,6 +28,11 @@ public class UpdateReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String action = intent.getAction();
         if (Intent.ACTION_MY_PACKAGE_REPLACED.equals(action)) {
+            // Nach jedem Update: Widgets sofort im neuen Aussehen zeichnen und die Beobachtung neu anmelden
+            try {
+                Widgets.refresh(context);
+                Widgets.watch(context);
+            } catch (Exception ignored) {}
             SharedPreferences p = context.getSharedPreferences(Updater.PREFS, Context.MODE_PRIVATE);
             if (!p.getBoolean("update_pending", false)) return;
             p.edit().remove("update_pending").apply();

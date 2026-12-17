@@ -54,7 +54,7 @@ export function initAbo(c) {
   for (const id of ['#sc-location', '#sc-notes', '#sc-bring', '#sc-busy']) $(id).addEventListener('change', fieldsChanged);
   $('#sc-create').addEventListener('click', () => run($('#sc-create'), createAbo));
   $('#sc-update').addEventListener('click', () => run($('#sc-update'), async () => {
-    await publish(share.cal.id);
+    await publish(share.cal.id, { force: true });
     return 'Aktualisiert. Abonnenten sehen die Änderung beim nächsten Abgleich ihres Kalenders.';
   }));
   $('#sc-revoke').addEventListener('click', revoke);
@@ -207,7 +207,7 @@ async function fieldsChanged() {
   abos[share.cal.id] = { ...abo, fields: currentFields() };
   setAbos(abos);
   await run($('#sc-update'), async () => {
-    await publish(share.cal.id);
+    await publish(share.cal.id, { force: true });
     return 'Freigaben geändert und Abo aktualisiert.';
   });
 }
@@ -235,17 +235,32 @@ async function createAbo() {
   return 'Abo-Link erstellt. Zeig den QR-Code oder schick die Einladung.';
 }
 
-async function publish(calId) {
+// Fingerabdruck des Inhalts ohne Zeitstempel: gleiche Termine ergeben denselben Wert
+export function icsFingerprint(ics) {
+  const body = String(ics).split(/\r?\n/).filter((l) => !/^DTSTAMP[:;]/.test(l)).join('\n');
+  let h = 0x811c9dc5;
+  for (let i = 0; i < body.length; i++) h = Math.imul(h ^ body.charCodeAt(i), 0x01000193) >>> 0;
+  return `${body.length.toString(36)}-${h.toString(36)}`;
+}
+
+async function publish(calId, { force = false } = {}) {
   const abos = getAbos();
   const abo = abos[calId];
   if (!abo) return;
   const ics = await buildIcs(calId, abo.name, abo.fields || DEFAULT_FIELDS);
+  // Nichts geändert: nicht hochladen (spart Datenvolumen und Akku), nur den Prüfzeitpunkt merken
+  const print = icsFingerprint(ics);
+  if (!force && abo.print === print) {
+    abos[calId] = { ...abo, updated: Date.now() };
+    setAbos(abos);
+    return;
+  }
   const res = await fetch(`${abo.server}api/abo/${abo.id}`, {
     method: 'PUT', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${abo.key}` }, body: JSON.stringify({ title: abo.name, ics }),
   });
   if (res.status === 404) throw new Error('Dieses Abo gibt es auf dem Server nicht mehr. Widerrufe den Link und erstelle einen neuen.');
   if (!res.ok) throw new Error(`Aktualisieren fehlgeschlagen (Fehler ${res.status}).`);
-  abos[calId] = { ...abo, updated: Date.now() };
+  abos[calId] = { ...abo, updated: Date.now(), print };
   setAbos(abos);
   if (share.cal?.id === calId && $('#dlg-share-cal').open) $('#sc-updated').textContent = `Zuletzt aktualisiert: ${new Date().toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}`;
 }

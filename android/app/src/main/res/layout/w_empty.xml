@@ -1,0 +1,61 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Leerer Zustand: Symbol, ein Satz, auf Wunsch ein Knopf -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/w_empty"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:paddingStart="16dp"
+    android:paddingEnd="16dp"
+    android:visibility="gone">
+
+    <FrameLayout
+        android:id="@+id/w_empty_tile"
+        android:layout_width="48dp"
+        android:layout_height="48dp"
+        android:background="@drawable/w_btn_soft">
+
+        <ImageView
+            android:id="@+id/w_empty_icon"
+            android:layout_width="24dp"
+            android:layout_height="24dp"
+            android:layout_gravity="center"
+            android:importantForAccessibility="no" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/w_empty_title"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:fontFamily="sans-serif-medium"
+        android:gravity="center"
+        android:textColor="@color/w_ink"
+        android:textSize="15sp" />
+
+    <TextView
+        android:id="@+id/w_empty_text"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="2dp"
+        android:gravity="center"
+        android:textColor="@color/w_soft"
+        android:textSize="13sp"
+        android:maxLines="3" />
+
+    <TextView
+        android:id="@+id/w_empty_btn"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/w_chip_pen"
+        android:fontFamily="sans-serif-medium"
+        android:minHeight="36dp"
+        android:gravity="center"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
+        android:textColor="@color/w_pen"
+        android:textSize="13sp"
+        android:visibility="gone" />
+</LinearLayout>

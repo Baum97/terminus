@@ -77,10 +77,14 @@ public class TerminusPlugin extends Plugin {
     static final String ACTION_PICK = "io.github.baum97.terminus.PICK";
     static final String ACTION_CALENDAR = "io.github.baum97.terminus.CALENDAR";
     static final String ACTION_TASKS = "io.github.baum97.terminus.TASKS";
+    // Sprünge aus den Widgets: Ziel in "what" (event, day, ticket, new, tasks, wallet, calendar, camera, home)
+    static final String ACTION_WIDGET = "io.github.baum97.terminus.WIDGET";
+    private static final String[] WIDGET_EXTRAS = { "date", "eventId", "begin", "id", "tab" };
 
     private Uri pendingImage;
     private String pendingText;
     private String pendingAction;
+    private JSObject pendingExtras;
     // Geteilte Dokumente (PDF, E-Mail, Kalenderdatei) und ihr Typ
     private Uri pendingFile;
     // Mehrere Bilder auf einmal geteilt (z. B. zwei Seiten eines Elternbriefs)
@@ -93,6 +97,12 @@ public class TerminusPlugin extends Plugin {
     @Override
     public void load() {
         takeIntent(getActivity().getIntent());
+        // Widgets: Beobachtung von Kalender und Tasks.org anmelden (kostet nichts, wenn es keine Widgets gibt)
+        new Thread(() -> {
+            try {
+                Widgets.watch(getContext());
+            } catch (Exception ignored) {}
+        }, "terminus-widgets").start();
     }
 
     @Override
@@ -105,6 +115,16 @@ public class TerminusPlugin extends Plugin {
         if (intent == null) return false;
         // Schnellstart vom App-Icon (lange drücken): "Zettel knipsen" oder "Screenshot wählen"
         String a = intent.getAction();
+        if (ACTION_WIDGET.equals(a)) {
+            String what = intent.getStringExtra("what");
+            if (what == null) return false;
+            pendingAction = what.equals("camera") ? "camera" : "widget";
+            pendingExtras = new JSObject();
+            pendingExtras.put("what", what);
+            for (String k : WIDGET_EXTRAS) if (intent.getStringExtra(k) != null) pendingExtras.put(k, intent.getStringExtra(k));
+            intent.setAction(null);
+            return true;
+        }
         if (ACTION_CAMERA.equals(a) || ACTION_PICK.equals(a) || ACTION_CALENDAR.equals(a) || ACTION_TASKS.equals(a)) {
             pendingAction = ACTION_CAMERA.equals(a) ? "camera" : ACTION_PICK.equals(a) ? "pick" : ACTION_TASKS.equals(a) ? "tasks" : "calendar";
             intent.setAction(null);
@@ -180,6 +200,10 @@ public class TerminusPlugin extends Plugin {
                 result.put("action", pendingAction);
                 result.put("link", pendingText);
             } else if (pendingText != null) result.put("text", pendingText);
+            else if ("widget".equals(pendingAction) && pendingExtras != null) {
+                result.put("action", "widget");
+                result.put("widget", pendingExtras);
+            }
             else if (pendingAction != null) result.put("action", pendingAction);
         } catch (Exception e) {
             pendingImage = null;
@@ -191,6 +215,7 @@ public class TerminusPlugin extends Plugin {
         pendingImages = null;
         pendingText = null;
         pendingAction = null;
+        pendingExtras = null;
         pendingFile = null;
         pendingFileType = null;
         call.resolve(result);
@@ -1152,7 +1177,8 @@ public class TerminusPlugin extends Plugin {
             return;
         }
         android.appwidget.AppWidgetManager wm = android.appwidget.AppWidgetManager.getInstance(getContext());
-        Class<?> cls = "list".equals(call.getString("kind")) ? ListWidget.class : TerminusWidget.class;
+        String kind = call.getString("kind", "hub");
+        Class<?> cls = "list".equals(kind) ? ListWidget.class : "today".equals(kind) ? TerminusWidget.class : HubWidget.class;
         r.put("requested", wm.isRequestPinAppWidgetSupported() && wm.requestPinAppWidget(new android.content.ComponentName(getContext(), cls), null, null));
         call.resolve(r);
     }
@@ -1597,6 +1623,43 @@ public class TerminusPlugin extends Plugin {
         getContext().getSharedPreferences(ListWidget.PREFS, android.content.Context.MODE_PRIVATE).edit().putString("state", st.toString()).apply();
         ListWidget.refresh(getContext());
         call.resolve();
+    }
+
+    // Karten aus der Wallet für das Widget (nur Titel, Art, Datum – die Dateien bleiben in der App)
+    @PluginMethod
+    public void setWalletWidget(PluginCall call) {
+        JSArray in = call.getArray("items", new JSArray());
+        org.json.JSONArray out = new org.json.JSONArray();
+        try {
+            for (int i = 0; i < in.length() && i < 60; i++) {
+                org.json.JSONObject o = in.getJSONObject(i);
+                org.json.JSONObject c = new org.json.JSONObject();
+                c.put("id", o.optString("id"));
+                c.put("title", o.optString("title"));
+                c.put("date", o.optString("date", ""));
+                c.put("kind", o.optString("kind", ""));
+                c.put("appLabel", o.optString("appLabel", ""));
+                out.put(c);
+            }
+        } catch (Exception e) {
+            call.reject("Die Karten konnten nicht übernommen werden.");
+            return;
+        }
+        WidgetData.saveWallet(getContext(), out);
+        Widgets.refresh(getContext());
+        call.resolve();
+    }
+
+    // Nach einem Sprung aus dem Widget ("+"): Tastatur für das fokussierte Eingabefeld zeigen
+    @PluginMethod
+    public void showKeyboard(PluginCall call) {
+        getActivity().runOnUiThread(() -> {
+            android.view.View web = getBridge().getWebView();
+            web.requestFocus();
+            android.view.inputmethod.InputMethodManager imm = (android.view.inputmethod.InputMethodManager) getContext().getSystemService(android.content.Context.INPUT_METHOD_SERVICE);
+            if (imm != null) imm.showSoftInput(web, android.view.inputmethod.InputMethodManager.SHOW_IMPLICIT);
+            call.resolve();
+        });
     }
 
     // Häkchen, die im Widget bei lokalen Listen gesetzt wurden: { changes: { id: true|false } }
